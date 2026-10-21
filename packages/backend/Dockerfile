@@ -1,9 +1,9 @@
 # ===== Stage 1: Build =====
-FROM node:22-alpine AS builder
+FROM node:26.12.1-alpine AS builder
 
 RUN apk add --no-cache python3 make g++
 
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN npm install --global corepack@0.36.0 && corepack enable && corepack prepare pnpm@10.33.0 --activate
 
 WORKDIR /app
 
@@ -27,11 +27,11 @@ RUN cd packages/backend && \
     CI=true pnpm install --prod --frozen-lockfile
 
 # ===== Stage 2: Production =====
-FROM node:22-alpine AS runner
+FROM node:26.12.1-alpine AS runner
 
 RUN apk add --no-cache tini
 
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN npm install --global corepack@0.36.0 && corepack enable && corepack prepare pnpm@10.33.0 --activate
 
 WORKDIR /app
 

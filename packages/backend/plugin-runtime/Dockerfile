@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:26.12.1-alpine
 WORKDIR /app
 COPY scripts/plugin-gateway.mjs scripts/plugin-host.mjs scripts/plugin-v2.mjs scripts/plugin-runtime.mjs ./
 ENV NODE_ENV=production

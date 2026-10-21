@@ -52,14 +52,14 @@ app.use('/api/human-verification', (req, res, next) => {
     res.status(415).json({ error: 'ERR_HUMAN_VERIFICATION_INVALID' }); return;
   }
   next();
-}, express.json({ limit: 32 * 1024 }));
+}, express.json({ limit: 32 * 1024, inflate: false }));
 app.use('/api/human-verification', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   // Do not log parser bodies: they can contain private challenge answers.
   const tooLarge = typeof err === 'object' && err !== null && 'type' in err && err.type === 'entity.too.large';
   res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'ERR_HUMAN_VERIFICATION_TOO_LARGE' : 'ERR_HUMAN_VERIFICATION_INVALID' });
 });
-app.use(express.json({ limit: '100kb' }));
-app.use(express.urlencoded({ limit: '100kb', extended: true }));
+app.use(express.json({ limit: '100kb', inflate: false }));
+app.use(express.urlencoded({ limit: '100kb', extended: true, inflate: false }));
 app.use(cookieParser());
 app.use(humanVerificationContext);
 app.use(i18nextMiddleware.handle(i18next));

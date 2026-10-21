@@ -1,7 +1,7 @@
 # ===== Stage 1: Build =====
-FROM node:22-alpine AS builder
+FROM node:26.12.1-alpine AS builder
 
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN npm install --global corepack@0.36.0 && corepack enable && corepack prepare pnpm@10.33.0 --activate
 
 WORKDIR /app
 
@@ -18,9 +18,9 @@ RUN PUPPETEER_SKIP_DOWNLOAD=true pnpm install --frozen-lockfile && \
     NODE_ENV=production SECURITY_HEADERS_OWNER=proxy API_URL=http://backend:3001 /app/node_modules/.bin/next build
 
 # ===== Stage 2: Production Runner =====
-FROM node:22-alpine AS runner
+FROM node:26.12.1-alpine AS runner
 
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN npm install --global corepack@0.36.0 && corepack enable && corepack prepare pnpm@10.33.0 --activate
 
 WORKDIR /app
 

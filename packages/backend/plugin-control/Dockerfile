@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:26.12.1-alpine
 RUN apk add --no-cache docker-cli tar
 WORKDIR /app
 COPY scripts/plugin-control.mjs scripts/plugin-v2.mjs scripts/plugin-archive.mjs ./

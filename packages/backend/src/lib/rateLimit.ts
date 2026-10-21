@@ -44,29 +44,9 @@ import { RateLimitProtectionService } from '../application/system/RateLimitProte
  * trust proxy=1 不变（仅信任直连对端=前端容器，禁止全信任）。
  */
 export const getClientIp = (req: Request): string => {
-  try {
-    const rawXff = (req.headers as Record<string, unknown>)['x-forwarded-for']
-    let first: string | null = null
-    if (typeof rawXff === 'string' && rawXff.trim().length > 0) {
-      const seg = rawXff.split(',')[0]
-      if (seg && seg.trim().length > 0) first = seg.trim()
-    } else if (Array.isArray(rawXff) && rawXff.length > 0) {
-      const head = rawXff[0]
-      if (typeof head === 'string') {
-        const seg = head.split(',')[0]
-        if (seg && seg.trim().length > 0) first = seg.trim()
-      }
-    }
-    if (first) {
-      try {
-        return ipKeyGenerator(first)
-      } catch {
-        return first
-      }
-    }
-  } catch {
-    // 回退
-  }
+  // The edge gateway overwrites X-Forwarded-For with one normalized
+  // remote address. Express trust proxy=1 resolves it into req.ip; never
+  // trust the first client-supplied XFF segment directly.
   const fallback = (req as { ip?: string }).ip || req.socket?.remoteAddress || 'unknown'
   try {
     return ipKeyGenerator(fallback)

@@ -68,25 +68,25 @@ async function callLimiter(
 }
 
 describe('getClientIp', () => {
-  // F3 冻结（API-SPEC v1.0.2 x-f3-ssr-trust-chain + PRD F3）：XFF 首 IP 优先，若存在且非空
-  it('should prefer X-Forwarded-For first IP when present (F3 frozen)', () => {
+  // Trust the address resolved by Express; client-supplied XFF cannot change limiter identity.
+  it('should prefer the trusted req.ip over a supplied XFF header', () => {
     const request = {
       ip: '198.51.100.10',
       socket: { remoteAddress: '203.0.113.10' },
       headers: { 'x-forwarded-for': '1.1.1.1' },
     }
 
-    expect(getClientIp(request as never)).toBe('1.1.1.1')
+    expect(getClientIp(request as never)).toBe('198.51.100.10')
   })
 
-  it('should take first segment when X-Forwarded-For contains chain', () => {
+  it('should ignore an untrusted XFF chain', () => {
     const request = {
       ip: '198.51.100.10',
       socket: { remoteAddress: '203.0.113.10' },
       headers: { 'x-forwarded-for': '1.1.1.1, 203.0.113.10' },
     }
 
-    expect(getClientIp(request as never)).toBe('1.1.1.1')
+    expect(getClientIp(request as never)).toBe('198.51.100.10')
   })
 
   it('should fall back to socket.remoteAddress when req.ip is undefined', () => {
