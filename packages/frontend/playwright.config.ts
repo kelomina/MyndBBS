@@ -43,6 +43,7 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        ...(process.env.E2E_USE_SYSTEM_CHROME === 'true' ? { channel: 'chrome' } : {}),
       },
     },
   ],
