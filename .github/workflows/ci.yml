@@ -216,7 +216,9 @@ jobs:
           node -e "const fs=require('fs');const p='packages/shared/package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.main='dist/index.js';j.types='dist/index.d.ts';fs.writeFileSync(p,JSON.stringify(j,null,2))"
 
       - name: Install Playwright browsers
-        run: cd packages/frontend && pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 10
+        working-directory: packages/frontend
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       - name: Run E2E tests
         id: e2e
