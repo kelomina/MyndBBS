@@ -31,9 +31,9 @@ test('post page surfaces author badges (full chips for author, compact for comme
   });
 
   await t.test('all reply preview rows render compact badges', () => {
-    const occurrences = commentsSectionSrc.split('<BadgeChip key={b.id} badge={b} dict={dict} compact />').length - 1;
-    assert.ok(occurrences >= 4, `expected >=4 preview badge renders, got ${occurrences}`);
-    assert.match(commentsSectionSrc, /child\.author\.badges\.map/);
+    // Both depths now share the same recursive preview renderer.
+    assert.match(commentsSectionSrc, /shown\.map\(\(child\) => renderCommentNode\(child, depth \+ 1, node\.id\)/);
+    assert.match(commentsSectionSrc, /preview\.map[\s\S]*?child\.author\.badges\.map[\s\S]*?<BadgeChip key=\{b\.id\} badge=\{b\} dict=\{dict\} compact \/>/);
   });
 
   await t.test('types expose badges on comment authors and BadgeChip supports compact mode', () => {

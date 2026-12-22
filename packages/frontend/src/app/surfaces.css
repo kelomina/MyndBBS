@@ -182,6 +182,59 @@
 .comment-entry :is(div, p) { min-width: 0; overflow-wrap: anywhere; }
 .comment-actions { container-type: inline-size; margin-top: 3px; gap: 2px 16px; }
 .comment-actions > button { min-height: 32px; min-width: 28px; justify-content: center; }
+.comment-node { position: relative; min-width: 0; scroll-margin-top: 12px; }
+.comment-entry, .inline-reply { scroll-margin: 72px 0 58px; }
+.inline-reply { margin: 4px 0 8px; min-width: 0; }
+.inline-reply textarea {
+  display: block; width: 100%; padding: 9px 11px; font: inherit; font-size: 14px; line-height: 1.55;
+  color: var(--color-foreground); background: var(--color-background); border: 1px solid var(--color-input);
+  border-radius: 6px; resize: vertical;
+}
+.inline-reply textarea:focus { outline: 1px solid var(--brand); outline-offset: 0; }
+.inline-reply > div { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.inline-reply button { padding: 5px 12px; font-size: 13px; line-height: 22px; border-radius: 5px; color: var(--color-muted); }
+.inline-reply button[type=submit] { background: var(--brand-ink); color: var(--color-background); }
+.inline-reply button:disabled { opacity: .55; }
+.reply-target { display: inline-flex; min-width: 0; gap: 4px; color: var(--color-muted); font-size: 12px; }
+.reply-target a { color: var(--brand-ink); font-weight: 500; }
+.reply-target a:hover { text-decoration: underline; }
+.reply-branch { --indent: 44px; --rail: 16px; position: relative; padding: 0 0 8px var(--indent); min-width: 0; }
+.reply-branch[data-depth="2"] { --indent: 36px; --rail: 12px; }
+.reply-toggle { display: inline-flex; align-items: center; min-height: 30px; gap: 5px; color: var(--brand-ink); font-size: 12px; font-weight: 550; }
+.reply-toggle:hover { text-decoration: underline; }
+.reply-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.reply-toggle:disabled { opacity: .65; }
+.reply-toggle::before, .reply-children > .comment-node::before {
+  content: ""; position: absolute; pointer-events: none; left: var(--rail); top: -5px;
+  width: calc(var(--indent) - var(--rail) - 7px); height: 20px;
+  border-bottom-left-radius: 9px; border: solid var(--color-input); border-width: 0 0 1px 1px;
+}
+.reply-children > .comment-node::before { left: calc(var(--rail) - var(--indent)); top: 0; height: 23px; }
+.reply-children > .comment-node:has(+ .comment-node)::after,
+.reply-toggle[aria-expanded="true"]::after {
+  content: ""; position: absolute; left: calc(var(--rail) - var(--indent)); inset-block: 0; border-left: 1px solid var(--color-input); pointer-events: none;
+}
+.reply-toggle[aria-expanded="true"]::after { left: var(--rail); bottom: auto; height: 32px; }
+.reply-children .comment-entry { border-top: none; padding-block: 10px 4px; }
+.reply-children .comment-entry > .flex { column-gap: 10px; }
+.reply-children .comment-entry > .flex > :first-child { margin: 0; }
+.reply-children .comment-actions { margin-top: 2px; column-gap: 12px; }
+.reply-preview { padding: 2px 0 4px; }
+.reply-preview button { display: flex; gap: 8px; width: 100%; min-height: 32px; align-items: center; text-align: left; color: var(--color-muted); font-size: 13px; }
+.reply-preview button:hover { color: var(--brand-ink); }
+.reply-preview[hidden], .reply-children[hidden] { display: none; }
+.reply-preview strong { font-weight: 550; color: var(--color-foreground); max-width: 35%; }
+.reply-preview button > :is(strong,span) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.reply-preview button > strong { flex-shrink: 0; }
+@media(max-width: 540px) {
+  .reply-branch { --indent: 32px; --rail: 12px; }
+  .reply-branch[data-depth="2"] { --indent: 27px; --rail: 8px; }
+  .reply-children .comment-actions { column-gap: 8px; }
+}
+@media(max-width: 370px) {
+  .reply-branch, .reply-branch[data-depth="2"] { --indent: 22px; --rail: 7px; }
+  .reply-children .comment-actions { column-gap: 5px; }
+}
 @container (max-width: 359px) {
   .comment-action-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; overflow: hidden; }
 }

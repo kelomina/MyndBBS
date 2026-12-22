@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 
 import { useCurrentUser } from '../../../lib/hooks'
 import { CommentItem } from './CommentItem'
@@ -11,465 +12,240 @@ import { BadgeChip } from '../../../components/BadgeChip'
 import { fetcher } from '../../../lib/api/fetcher'
 import { useHumanVerificationRequirement } from '../../../lib/human-verification/requirements'
 import type { Dictionary, PostComment } from '../../../types'
+import {
+  appendCreatedComment,
+  commentReader,
+  PAGE_SIZE,
+  updateComment,
+  visiblePreview,
+  type ReplyTarget,
+  type Thread,
+} from './commentThread'
 
 const MAX_DEPTH = 2
-const PREVIEW_COUNT = 2
-const PREVIEW_FETCH_COUNT = PREVIEW_COUNT * 3
-const PAGE_SIZE = 10
+type Props = { postId: string; dict: Dictionary; initialCount: number }
+type Submission = { content: string; target: ReplyTarget | null }
 
-type ChildState = {
-  comments: PostComment[]
-  total: number
-  collapsed: boolean
-  currentPage: number
-  previewComments?: PostComment[]
+export function CommentsSection(props: Props) {
+  return <Discussion key={props.postId} {...props} />
 }
 
-type CommentWithCounts = PostComment & {
-  _count?: {
-    upvotes?: number
-    replies?: number
-  }
-}
-
-const toVisiblePreviewComments = (comments: PostComment[]) =>
-  comments.filter(comment => comment.deletedAt == null).slice(0, PREVIEW_COUNT)
-
-const markDeletedComment = (comment: PostComment, commentId: string, deletedAt: string): PostComment => {
-  const nestedPreviewReplies = comment.previewReplies
-    ? toVisiblePreviewComments(comment.previewReplies.map(child => markDeletedComment(child, commentId, deletedAt)))
-    : undefined
-
-  return {
-    ...comment,
-    ...(comment.id === commentId ? { deletedAt } : {}),
-    ...(nestedPreviewReplies !== undefined ? { previewReplies: nestedPreviewReplies } : {}),
-  }
-}
-
-const markDeletedComments = (comments: PostComment[], commentId: string, deletedAt: string) =>
-  comments.map(comment => markDeletedComment(comment, commentId, deletedAt))
-
-const markDeletedPreviewComments = (comments: PostComment[] | undefined, commentId: string, deletedAt: string) =>
-  comments ? toVisiblePreviewComments(markDeletedComments(comments, commentId, deletedAt)) : comments
-
-export function CommentsSection({ postId, dict, initialCount }: { postId: string; dict: Dictionary; initialCount: number }) {
+function Discussion({ postId, dict, initialCount }: Props) {
   const { toast } = useToast()
-  const [newComment, setNewComment] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [count, setCount] = useState(initialCount)
-  const [replyTo, setReplyTo] = useState<{ id: string; username: string } | null>(null)
-  const commentInput = useRef<HTMLTextAreaElement>(null)
   const { user: currentUser } = useCurrentUser()
+  const [count, setCount] = useState(initialCount)
+  const [newComment, setNewComment] = useState('')
+  const [drafts, setDrafts] = useState(new Map<string, string>())
+  const [loading, setLoading] = useState(false)
   const [showCaptcha, setShowCaptcha] = useState(false)
   const captchaRequired = useHumanVerificationRequirement('comment')
-  const [loadingKeys, setLoadingKeys] = useState<Set<string>>(new Set())
-
+  const pending = useRef<Submission | null>(null)
+  const submitting = useRef(false)
+  const [createdId, setCreatedId] = useState<string>()
+  const [thread, setThread] = useState<Thread>()
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
   const [rootPage, setRootPage] = useState(1)
-  const [rootPages, setRootPages] = useState<Map<number, { comments: PostComment[]; total: number }>>(new Map())
-  const [childStates, setChildStates] = useState<Map<string, ChildState>>(new Map())
-
-  const initialLoadDone = useRef(false)
-
-  const fetchPreviewReplies = useCallback(async (comments: PostComment[]) => {
-    const commentsWithReplies = comments.filter(c => ((c as CommentWithCounts)._count?.replies ?? 0) > 0)
-    if (commentsWithReplies.length === 0) return comments
-
-    const previewPairs: Array<readonly [string, PostComment[]]> = await Promise.all(
-      commentsWithReplies.map(async comment => {
-        try {
-          const result = (await fetcher(
-            `/api/posts/${postId}/comments?parentId=${comment.id}&skip=0&take=${PREVIEW_FETCH_COUNT}`,
-          )) as { data: PostComment[]; total: number }
-          return [comment.id, result.data] as const
-        } catch {
-          return [comment.id, [] as PostComment[]] as const
-        }
-      }),
-    )
-
-    const previewsById = new Map(previewPairs)
-    return comments.map(comment => ({
-      ...comment,
-      previewReplies: toVisiblePreviewComments(previewsById.get(comment.id) ?? comment.previewReplies ?? []),
-    }))
-  }, [postId])
+  const [openPages, setOpenPages] = useState(new Map<string, number>())
+  const [loadingKeys, setLoadingKeys] = useState(new Set<string>())
+  const reader = useMemo(() => commentReader(postId, fetcher), [postId])
+  const busy = loading || showCaptcha
 
   useEffect(() => {
-    if (initialLoadDone.current) return
-    initialLoadDone.current = true
-    ;(async () => {
-      const key = 'root:1'
-      setLoadingKeys(prev => new Set(prev).add(key))
-      try {
-        const result = (await fetcher(
-          `/api/posts/${postId}/comments?parentId=null&skip=0&take=${PAGE_SIZE}`,
-        )) as { data: PostComment[]; total: number }
-        const comments = await fetchPreviewReplies(result.data)
-        setRootPages(prev => {
-          const next = new Map(prev)
-          next.set(1, { comments, total: result.total })
-          return next
-        })
-      } catch (err) {
-        console.error('Failed to load root comments', err)
-      } finally {
-        setLoadingKeys(prev => {
-          const n = new Set(prev)
-          n.delete(key)
-          return n
-        })
-      }
-    })()
-  }, [fetchPreviewReplies, postId])
-
-  const loadRootPage = async (page: number) => {
-    const key = `root:${page}`
-    if (loadingKeys.has(key)) return
-    setLoadingKeys(prev => new Set(prev).add(key))
-    try {
-      const skip = (page - 1) * PAGE_SIZE
-      const result = (await fetcher(
-        `/api/posts/${postId}/comments?parentId=null&skip=${skip}&take=${PAGE_SIZE}`,
-      )) as { data: PostComment[]; total: number }
-      const comments = await fetchPreviewReplies(result.data)
-      setRootPages(prev => {
-        const next = new Map(prev)
-        next.set(page, { comments, total: result.total })
-        return next
-      })
-    } catch (err) {
-      console.error('Failed to load root page', err)
-    } finally {
-      setLoadingKeys(prev => {
-        const n = new Set(prev)
-        n.delete(key)
-        return n
-      })
+    let active = true
+    void reader.initial(initialCount).then(
+      (result) => {
+        if (active) setThread(result)
+      },
+      () => {
+        if (active) setFailed(true)
+      },
+    )
+    return () => {
+      active = false
     }
-  }
+  }, [reader, initialCount, retry])
 
-  const loadDirectChildren = async (parentId: string) => {
-    const key = `children:${parentId}`
-    if (loadingKeys.has(key)) return
-    setLoadingKeys(prev => new Set(prev).add(key))
-    try {
-      const result = (await fetcher(
-        `/api/posts/${postId}/comments?parentId=${parentId}&take=100`,
-      )) as { data: PostComment[]; total: number }
-      const comments = await fetchPreviewReplies(result.data)
-      setChildStates(prev => {
-        const next = new Map(prev)
-        const existing = next.get(parentId)
-        next.set(parentId, {
-          comments,
-          total: result.total,
-          collapsed: false,
-          currentPage: 1,
-          previewComments: existing?.previewComments,
-        })
-        return next
-      })
-    } catch (err) {
-      console.error('Failed to load direct children', err)
-    } finally {
-      setLoadingKeys(prev => {
-        const n = new Set(prev)
-        n.delete(key)
-        return n
-      })
-    }
-  }
+  useEffect(() => {
+    if (createdId)
+      document.getElementById('comment-' + createdId)?.scrollIntoView({ block: 'nearest' })
+  }, [createdId])
 
-  const loadFlatDescendants = async (parentId: string) => {
-    const key = `flat:${parentId}`
-    if (loadingKeys.has(key)) return
-    setLoadingKeys(prev => new Set(prev).add(key))
-    try {
-      const allDescendants: PostComment[] = []
-      const queue: string[] = [parentId]
-      const fetched = new Set([parentId])
-
-      while (queue.length > 0) {
-        const currentId = queue.shift()!
-        let page = 1
-        let hasMore = true
-
-        while (hasMore) {
-          const result = (await fetcher(
-            `/api/posts/${postId}/comments?parentId=${currentId}&skip=${(page - 1) * PAGE_SIZE}&take=${PAGE_SIZE}`,
-          )) as { data: PostComment[]; total: number }
-          allDescendants.push(...result.data)
-          if (result.data.length < PAGE_SIZE || result.data.length >= result.total) {
-            hasMore = false
-          } else {
-            page++
-          }
-        }
-
-        const children = allDescendants.filter(c => c.parentId === currentId)
-        for (const child of children) {
-          if (!fetched.has(child.id) && ((child as CommentWithCounts)._count?.replies ?? 0) > 0) {
-            queue.push(child.id)
-            fetched.add(child.id)
-          }
+  const authors = useMemo(() => {
+    const result = new Map<string, string>()
+    if (thread) {
+      for (const rows of [...thread.pages.values(), ...thread.branches.values()]) {
+        for (const item of rows) {
+          if (item.author?.username) result.set(item.id, item.author.username)
         }
       }
+    }
+    return result
+  }, [thread])
 
-      const descendantsWithPreview = await fetchPreviewReplies(allDescendants)
-      setChildStates(prev => {
-        const next = new Map(prev)
-        const existing = next.get(parentId)
-        next.set(parentId, {
-          comments: descendantsWithPreview,
-          total: descendantsWithPreview.length,
-          collapsed: false,
-          currentPage: 1,
-          previewComments: existing?.previewComments,
-        })
-        return next
-      })
-    } catch (err) {
-      console.error('Failed to load flat descendants', err)
+  function changeDraft(id: string, content?: string) {
+    setDrafts((prev) => {
+      const next = new Map(prev)
+      if (content === undefined) next.delete(id)
+      else next.set(id, content)
+      return next
+    })
+  }
+
+  function setBranchPage(id: string, page: number) {
+    setOpenPages((prev) => {
+      const next = new Map(prev)
+      if (page) next.set(id, page)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  async function load(key: string, task: () => Promise<void>) {
+    if (loadingKeys.has(key)) return
+    setLoadingKeys((prev) => new Set(prev).add(key))
+    try {
+      await task()
+    } catch {
+      toast(dict.apiErrors.ERR_FAILED_TO_FETCH_COMMENTS, 'error')
     } finally {
-      setLoadingKeys(prev => {
-        const n = new Set(prev)
-        n.delete(key)
-        return n
-      })
-    }
-  }
-
-  const toggleCollapse = (parentId: string) => {
-    setChildStates(prev => {
-      const next = new Map(prev)
-      const existing = next.get(parentId)
-      if (existing) {
-        next.set(parentId, { ...existing, collapsed: !existing.collapsed })
-      }
-      return next
-    })
-  }
-
-  const setChildPage = (parentId: string, page: number) => {
-    setChildStates(prev => {
-      const next = new Map(prev)
-      const existing = next.get(parentId)
-      if (existing) {
-        next.set(parentId, { ...existing, currentPage: page })
-      }
-      return next
-    })
-  }
-
-  const getAllComments = useCallback((): PostComment[] => {
-    const all: PostComment[] = []
-    for (const [, data] of rootPages) {
-      all.push(...data.comments)
-    }
-    for (const [, state] of childStates) {
-      all.push(...state.comments)
-    }
-    return all
-  }, [rootPages, childStates])
-
-  const authorMap = useMemo(() => {
-    const map = new Map<string, string>()
-    getAllComments().forEach(c => {
-      map.set(c.id, c.author?.username || 'Unknown')
-    })
-    return map
-  }, [getAllComments])
-
-  const getReplyToUsername = (comment: PostComment): string | null => {
-    if (!comment.parentId) return null
-    return authorMap.get(comment.parentId) || null
-  }
-
-  const handlePreSubmit = () => {
-    if (!newComment.trim()) return
-    if (captchaRequired) {
-      setShowCaptcha(true)
-    } else {
-      void handleSubmit()
-    }
-  }
-
-  const incrementReplyCount = (comment: PostComment): PostComment => ({
-    ...comment,
-    _count: {
-      ...comment._count,
-      replies: (comment._count?.replies ?? 0) + 1,
-    },
-  })
-
-  const appendCreatedComment = (comment: PostComment, parentId?: string | null) => {
-    if (!parentId) {
-      setRootPages(prev => {
-        const next = new Map(prev)
-        const pageData = next.get(1)
-        if (pageData) {
-          next.set(1, {
-            ...pageData,
-            comments: [...pageData.comments, comment],
-            total: pageData.total + 1,
-          })
-        } else {
-          next.set(1, { comments: [comment], total: 1 })
-        }
+      setLoadingKeys((prev) => {
+        const next = new Set(prev)
+        next.delete(key)
         return next
       })
-      setRootPage(1)
-      return
     }
+  }
 
-    setRootPages(prev => {
-      const next = new Map(prev)
-      for (const [page, data] of next) {
-        next.set(page, {
-          ...data,
-          comments: data.comments.map(item => item.id === parentId ? incrementReplyCount(item) : item),
-        })
-      }
-      return next
-    })
-
-    setChildStates(prev => {
-      const next = new Map(prev)
-      for (const [stateParentId, state] of next) {
-        next.set(stateParentId, {
-          ...state,
-          comments: state.comments.map(item => item.id === parentId ? incrementReplyCount(item) : item),
-        })
-      }
-
-      const parentState = next.get(parentId)
-      if (parentState) {
-        next.set(parentId, {
-          ...parentState,
-          comments: [...parentState.comments, comment],
-          total: parentState.total + 1,
-          collapsed: false,
-        })
-      } else {
-        next.set(parentId, {
-          comments: [],
-          total: 1,
-          collapsed: true,
-          currentPage: 1,
-          previewComments: [comment],
-        })
-      }
-
-      return next
+  function showRootPage(page: number) {
+    if (thread?.pages.has(page)) return setRootPage(page)
+    void load('root', async () => {
+      const { comments, total } = await reader.roots(page)
+      setThread(
+        (prev) => prev && { ...prev, total, pages: new Map(prev.pages).set(page, comments) },
+      )
+      setRootPage(page)
     })
   }
 
-  const handleSubmit = async (captchaId?: string) => {
+  function toggleBranch(id: string, flat: boolean) {
+    if (openPages.has(id)) return setBranchPage(id, 0)
+    if (thread?.branches.has(id)) return setBranchPage(id, 1)
+    void load(id, async () => {
+      const rows = await reader.branch(id, flat)
+      setThread((prev) => prev && { ...prev, branches: new Map(prev.branches).set(id, rows) })
+      setBranchPage(id, 1)
+    })
+  }
+
+  function handlePreSubmit(content: string, target: ReplyTarget | null) {
+    if (!content.trim() || pending.current || !thread || loadingKeys.has('root')) return
+    if (target && loadingKeys.has(target.branchId)) return
+    pending.current = { content, target }
+    if (captchaRequired) setShowCaptcha(true)
+    else void handleSubmit()
+  }
+
+  async function handleSubmit(captchaId?: string) {
+    if (!pending.current || !thread || submitting.current || (captchaRequired && !captchaId)) return
+    const { content, target } = pending.current
+    submitting.current = true
     setShowCaptcha(false)
     setLoading(true)
     try {
+      // Read a still-collapsed branch before creating a reply. Its two-row preview
+      // is never a substitute for the complete list of siblings.
+      const lastPage = Math.floor(thread.total / PAGE_SIZE) + 1
+      let existing: PostComment[] = []
+      if (target) {
+        const cached = thread.branches.get(target.branchId)
+        if (cached) existing = cached
+        else if (target.parent._count?.replies) {
+          existing = await reader.branch(target.branchId, target.flat)
+        }
+      } else if (thread.total % PAGE_SIZE) {
+        existing = thread.pages.get(lastPage) ?? (await reader.roots(lastPage)).comments
+      }
+
       const data = await fetcher(`/api/posts/${postId}/comments`, {
         method: 'POST',
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({
-          content: newComment,
-          parentId: replyTo?.id,
+          content,
+          parentId: target?.parent.id,
           ...(captchaRequired && captchaId ? { captchaId } : {}),
         }),
       })
-
       if (data.message === 'ERR_PENDING_MODERATION') {
-        toast(
-          dict.apiErrors?.ERR_PENDING_MODERATION ||
-            'Your content contains moderated words and has been submitted for manual review.',
-          'info',
-        )
-        setNewComment('')
-        setReplyTo(null)
-        return
+        toast(dict.apiErrors.ERR_PENDING_MODERATION, 'info')
+      } else {
+        const created = (data.comment ?? data) as PostComment
+        const comment = { ...created, postId, parentId: target?.parent.id ?? null }
+        setThread((prev) => prev && appendCreatedComment(prev, comment, target, existing))
+        if (target) setBranchPage(target.branchId, Math.ceil((existing.length + 1) / PAGE_SIZE))
+        else setRootPage(lastPage)
+        setCount((prev) => prev + 1)
+        setCreatedId(comment.id)
       }
-
-      const createdComment = (data.comment ?? data) as PostComment
-      appendCreatedComment(createdComment, replyTo?.id ?? null)
-      setCount(prev => prev + 1)
-      setNewComment('')
-      setReplyTo(null)
+      if (target) changeDraft(target.parent.id)
+      else setNewComment('')
     } catch (err: unknown) {
-      console.error(err)
-      const msg = err instanceof Error ? err.message : 'Failed to post comment'
-      const apiErrors = dict.apiErrors as unknown as Record<string, string | undefined>
-      toast(apiErrors?.[msg] || msg || apiErrors?.ERR_FAILED_TO_POST_COMMENT || 'Failed to post comment', 'error')
+      const code = err instanceof Error ? err.message : ''
+      const errors: Record<string, string | undefined> = dict.apiErrors
+      toast(errors[code] || dict.apiErrors.ERR_FAILED_TO_CREATE_COMMENT, 'error')
     } finally {
+      pending.current = null
+      submitting.current = false
       setLoading(false)
     }
   }
 
-  const handleReply = (parentId: string) => {
-    const allComments = getAllComments()
-    const parentComment = allComments.find(c => c.id === parentId)
-    if (parentComment) {
-      setReplyTo({ id: parentId, username: parentComment.author?.username || 'Unknown' })
-      commentInput.current?.focus({ preventScroll: true })
-      document.getElementById('comment-input-area')?.scrollIntoView({ behavior: 'smooth' })
-    }
-  }
-
-  const handleDeleteComment = async (commentId: string) => {
-    if (!confirm(dict.post?.confirmDeleteComment || 'Are you sure you want to delete this comment?')) return
+  async function handleDeleteComment(id: string) {
+    if (!confirm(dict.post.confirmDeleteComment)) return
     try {
-      await fetcher(`/api/posts/comments/${commentId}`, { method: 'DELETE' })
+      await fetcher(`/api/posts/comments/${id}`, { method: 'DELETE' })
       const deletedAt = new Date().toISOString()
-      setRootPages(prev => {
-        const next = new Map(prev)
-        for (const [page, data] of next) {
-          next.set(page, { ...data, comments: markDeletedComments(data.comments, commentId, deletedAt) })
-        }
-        return next
-      })
-      setChildStates(prev => {
-        const next = new Map(prev)
-        for (const [parentId, state] of next) {
-          next.set(parentId, {
-            ...state,
-            comments: markDeletedComments(state.comments, commentId, deletedAt),
-            previewComments: markDeletedPreviewComments(state.previewComments, commentId, deletedAt),
-          })
-        }
-        return next
-      })
+      setThread((prev) => prev && updateComment(prev, id, { deletedAt, content: '' }))
+      changeDraft(id)
     } catch (err: unknown) {
-      console.error(err)
-      const msg = err instanceof Error ? err.message : 'Failed to delete comment'
-      const apiErrors = dict.apiErrors as unknown as Record<string, string | undefined>
-      toast(apiErrors?.[msg] || msg || apiErrors?.ERR_FAILED_TO_DELETE_COMMENT || 'Failed to delete comment', 'error')
+      const code = err instanceof Error ? err.message : ''
+      const errors: Record<string, string | undefined> = dict.apiErrors
+      toast(errors[code] || dict.apiErrors.ERR_FAILED_TO_DELETE_COMMENT, 'error')
     }
   }
 
-  const renderPagination = (currentPg: number, totalPg: number, onPageChange: (p: number) => void) => {
-    if (totalPg <= 1) return null
+  function pagination(page: number, total: number, select: (value: number) => void) {
+    const pages = Math.ceil(total / PAGE_SIZE)
+    if (pages <= 1) return null
+    const disabled = busy || loadingKeys.has('root')
+    const start = Math.max(1, Math.min(page - 2, pages - 4))
+    const button =
+      'px-2 py-1 text-xs rounded border border-border hover:bg-accent disabled:opacity-40'
     return (
-      <div className="flex items-center justify-center gap-1 mt-2">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
         <button
-          onClick={() => onPageChange(Math.max(1, currentPg - 1))}
-          disabled={currentPg <= 1}
-          className="px-2 py-0.5 text-xs rounded border border-border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed"
+          aria-label={dict.common.previous}
+          onClick={() => select(page - 1)}
+          disabled={disabled || page === 1}
+          className={button}
         >
           ‹
         </button>
-        {Array.from({ length: totalPg }, (_, i) => i + 1).map(p => (
+        {Array.from({ length: Math.min(pages, 5) }, (_, index) => start + index).map((p) => (
           <button
             key={p}
-            onClick={() => onPageChange(p)}
-            className={`px-2 py-0.5 text-xs rounded border border-border hover:bg-accent ${p === currentPg ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+            disabled={disabled}
+            aria-current={p === page ? 'page' : undefined}
+            onClick={() => select(p)}
+            className={button + (p === page ? ' bg-primary text-primary-foreground' : '')}
           >
             {p}
           </button>
         ))}
         <button
-          onClick={() => onPageChange(Math.min(totalPg, currentPg + 1))}
-          disabled={currentPg >= totalPg}
-          className="px-2 py-0.5 text-xs rounded border border-border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed"
+          aria-label={dict.common.next}
+          onClick={() => select(page + 1)}
+          disabled={disabled || page >= pages}
+          className={button}
         >
           ›
         </button>
@@ -477,311 +253,147 @@ export function CommentsSection({ postId, dict, initialCount }: { postId: string
     )
   }
 
-  const renderCommentNode = (node: PostComment, depth: number) => {
-    const replyToUsername = getReplyToUsername(node)
-    const replyCount = (node as CommentWithCounts)._count?.replies ?? 0
-    const childState = childStates.get(node.id)
-    const isLoaded = childState !== undefined
-    const isLoading = loadingKeys.has(`children:${node.id}`) || loadingKeys.has(`flat:${node.id}`)
-    const isCollapsed = childState?.collapsed ?? false
-
-    const commentItem = (
-      <CommentItem
-        comment={node}
-        dict={dict}
-        onReply={handleReply}
-        onDelete={() => handleDeleteComment(node.id)}
-        currentUser={currentUser}
-        replyToUsername={replyToUsername}
-      />
-    )
-
-    if (depth >= MAX_DEPTH) {
-      return <div key={node.id} className="mt-3">{commentItem}</div>
-    }
-
-    if (depth === MAX_DEPTH - 1) {
-      const flatComments = childState?.comments ?? []
-      const flatTotal = childState?.total ?? 0
-      const currentPage = childState?.currentPage ?? 1
-      const totalPages = Math.ceil(flatTotal / PAGE_SIZE)
-      const pageStart = (currentPage - 1) * PAGE_SIZE
-      const pageComments = flatComments.slice(pageStart, pageStart + PAGE_SIZE)
-      const storedPreviewComments = childState?.previewComments
-      const previewComments = isLoaded
-        ? toVisiblePreviewComments(flatComments)
-        : toVisiblePreviewComments(storedPreviewComments ?? node.previewReplies ?? [])
-
-      return (
-        <div key={node.id} className="mt-3">
-          {commentItem}
-
-          {!isLoaded && replyCount > 0 && (
-            <div className="ml-8 sm:ml-12 mt-2 space-y-2">
-              {previewComments.length > 0 && (
-                <div className="space-y-2">
-                  {previewComments.map(child => (
-                    <div
-                      key={child.id}
-                      className="flex items-center gap-2 text-sm px-2 py-1.5 rounded-md bg-muted/20 border border-border/50"
-                    >
-                      <Avatar src={child.author?.avatarUrl} username={child.author?.username || '?'} size={20} />
-                      <span className="font-medium text-foreground text-xs">{child.author?.username}</span>
-                      {Array.isArray(child.author?.badges) && child.author.badges.length > 0 && (
-                        <span className="inline-flex items-center gap-0.5">
-                          {child.author.badges.map(b => (
-                            <BadgeChip key={b.id} badge={b} dict={dict} compact />
-                          ))}
-                        </span>
-                      )}
-                      {child.parentId && (
-                        <span className="text-xs font-semibold text-blue-400">@{authorMap.get(child.parentId) || ''}</span>
-                      )}
-                      <span className="text-xs text-muted truncate flex-1">{child.content}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <button
-                onClick={() => loadFlatDescendants(node.id)}
-                disabled={isLoading}
-                className="text-xs text-muted-foreground hover:text-primary transition-colors border border-border rounded px-2 py-0.5"
-              >
-                {isLoading ? 'Loading...' : `查看回复 (${replyCount})`}
-              </button>
-            </div>
-          )}
-
-          {isLoaded && (
-            <div className="ml-8 sm:ml-12 mt-2 space-y-3">
-              {!isCollapsed && pageComments.length > 0 && (
-                <div className="space-y-3">
-                  {pageComments.map(child => (
-                    <div key={child.id}>
-                      <CommentItem
-                        comment={child}
-                        dict={dict}
-                        onReply={handleReply}
-                        onDelete={() => handleDeleteComment(child.id)}
-                        currentUser={currentUser}
-                        replyToUsername={authorMap.get(child.parentId ?? '') || null}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {isCollapsed && previewComments.length > 0 && (
-                <div className="space-y-2">
-                  {previewComments.map(child => (
-                    <div
-                      key={child.id}
-                      className="flex items-center gap-2 text-sm px-2 py-1.5 rounded-md bg-muted/20 border border-border/50"
-                    >
-                      <Avatar src={child.author?.avatarUrl} username={child.author?.username || '?'} size={20} />
-                      <span className="font-medium text-foreground text-xs">{child.author?.username}</span>
-                      {Array.isArray(child.author?.badges) && child.author.badges.length > 0 && (
-                        <span className="inline-flex items-center gap-0.5">
-                          {child.author.badges.map(b => (
-                            <BadgeChip key={b.id} badge={b} dict={dict} compact />
-                          ))}
-                        </span>
-                      )}
-                      {child.parentId && (
-                        <span className="text-xs font-semibold text-blue-400">@{authorMap.get(child.parentId) || ''}</span>
-                      )}
-                      <span className="text-xs text-muted truncate flex-1">{child.content}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => toggleCollapse(node.id)}
-                  className="text-xs text-muted-foreground hover:text-primary transition-colors border border-border rounded px-2 py-0.5"
-                >
-                  {isCollapsed ? '查看回复' : '收起回复'}
-                </button>
-                {flatTotal > PAGE_SIZE && !isCollapsed && (
-                  <span className="text-xs text-muted-foreground">
-                    {currentPage}/{totalPages} 页
-                  </span>
-                )}
-              </div>
-
-              {!isCollapsed && renderPagination(currentPage, totalPages, p => setChildPage(node.id, p))}
-            </div>
-          )}
-        </div>
-      )
-    }
-
-    const directChildren = childState?.comments ?? []
-    const storedPreviewChildren = childState?.previewComments
-    const previewChildren = isLoaded
-      ? toVisiblePreviewComments(directChildren)
-      : toVisiblePreviewComments(storedPreviewChildren ?? node.previewReplies ?? [])
-
+  function renderCommentNode(node: PostComment, depth: number, owner: string): ReactNode {
+    const atLimit = depth === MAX_DEPTH
+    const flat = depth === MAX_DEPTH - 1
+    const branchId = atLimit ? owner : node.id
+    const children = thread?.branches.get(node.id)
+    const replyCount = children?.length ?? node._count?.replies ?? 0
+    const page = openPages.get(node.id)
+    const expanded = page !== undefined && !!children?.length
+    const isLoading = loadingKeys.has(node.id)
+    const toggle = () => toggleBranch(node.id, flat)
+    const preview = visiblePreview(children ?? node.previewReplies ?? [])
+    const shown = expanded ? children.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : []
     return (
-      <div key={node.id}>
-        {commentItem}
-
-        {!isLoaded && replyCount > 0 && (
-          <div className="ml-8 sm:ml-12 mt-2 space-y-2">
-            {previewChildren.length > 0 && (
-              <div className="space-y-2">
-                {previewChildren.map(child => (
-                  <div
+      <div key={node.id} className="comment-node">
+        <CommentItem
+          comment={node}
+          dict={dict}
+          draft={drafts.get(node.id)}
+          onDraftChange={(content) => changeDraft(node.id, content)}
+          onReply={(content) =>
+            handlePreSubmit(content, { parent: node, branchId, flat: flat || atLimit })
+          }
+          onUpdate={(updates) => setThread((prev) => prev && updateComment(prev, node.id, updates))}
+          onDelete={() => handleDeleteComment(node.id)}
+          busy={busy || loadingKeys.has(branchId) || loadingKeys.has('root')}
+          currentUser={currentUser}
+          replyToUsername={node.parentId ? authors.get(node.parentId) : null}
+        />
+        {!atLimit && replyCount > 0 && (
+          <div className="reply-branch" data-depth={depth + 1}>
+            <button
+              className="reply-toggle"
+              type="button"
+              disabled={isLoading || busy}
+              aria-expanded={expanded}
+              aria-controls={'replies-' + node.id}
+              onClick={toggle}
+            >
+              <ChevronDown size={15} aria-hidden />
+              <span>
+                {isLoading
+                  ? dict.common.loading
+                  : expanded
+                    ? dict.community.hideReplies
+                    : dict.community.showReplies}
+              </span>
+              {!isLoading && <span className="branch-count">{replyCount}</span>}
+            </button>
+            {!expanded && preview.length > 0 && (
+              <div className="reply-preview">
+                {preview.map((child) => (
+                  <button
+                    type="button"
                     key={child.id}
-                    className="flex items-center gap-2 text-sm px-2 py-1.5 rounded-md bg-muted/20 border border-border/50"
+                    onClick={toggle}
+                    disabled={isLoading || busy}
                   >
-                    <Avatar src={child.author?.avatarUrl} username={child.author?.username || '?'} size={20} />
-                    <span className="font-medium text-foreground text-xs">{child.author?.username}</span>
-                    {Array.isArray(child.author?.badges) && child.author.badges.length > 0 && (
-                      <span className="inline-flex items-center gap-0.5">
-                        {child.author.badges.map(b => (
-                          <BadgeChip key={b.id} badge={b} dict={dict} compact />
-                        ))}
-                      </span>
-                    )}
-                    <span className="text-xs text-muted truncate flex-1">{child.content}</span>
-                  </div>
+                    <Avatar
+                      src={child.author?.avatarUrl}
+                      username={child.author?.username || '?'}
+                      size={20}
+                    />
+                    <strong>{child.author?.username}</strong>
+                    {Array.isArray(child.author?.badges) &&
+                      child.author.badges.map((b) => (
+                        <BadgeChip key={b.id} badge={b} dict={dict} compact />
+                      ))}
+                    <span>{child.content}</span>
+                  </button>
                 ))}
               </div>
             )}
-            <div className="flex">
-              <div className="w-10 flex-shrink-0 flex justify-end">
-                <div className="w-px bg-slate-400" />
-              </div>
-              <div className="flex-1 min-w-0 pl-4">
-                <button
-                  onClick={() => loadDirectChildren(node.id)}
-                  disabled={isLoading}
-                  className="text-xs text-muted-foreground hover:text-primary transition-colors border border-border rounded px-2 py-0.5"
-                >
-                  {isLoading ? 'Loading...' : `查看回复 (${replyCount})`}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {isLoaded && (
-          <div className="ml-8 sm:ml-12 mt-2 space-y-2">
-            {!isCollapsed &&
-              directChildren.map(child => (
-                <div key={child.id}>
-                  <div className="flex">
-                    <div className="w-10 flex-shrink-0 flex justify-end">
-                      <div className="w-px bg-slate-400" />
-                    </div>
-                    <div className="flex-1 min-w-0 pl-4">{renderCommentNode(child, depth + 1)}</div>
-                  </div>
-                </div>
-              ))}
-
-            {isCollapsed && directChildren.length > 0 && (
-              <div className="space-y-2">
-                {previewChildren.map(child => (
-                  <div
-                    key={child.id}
-                    className="flex items-center gap-2 text-sm px-2 py-1.5 rounded-md bg-muted/20 border border-border/50"
-                  >
-                    <Avatar src={child.author?.avatarUrl} username={child.author?.username || '?'} size={20} />
-                    <span className="font-medium text-foreground text-xs">{child.author?.username}</span>
-                    {Array.isArray(child.author?.badges) && child.author.badges.length > 0 && (
-                      <span className="inline-flex items-center gap-0.5">
-                        {child.author.badges.map(b => (
-                          <BadgeChip key={b.id} badge={b} dict={dict} compact />
-                        ))}
-                      </span>
-                    )}
-                    <span className="text-xs text-muted truncate flex-1">{child.content}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => toggleCollapse(node.id)}
-                className="text-xs text-muted-foreground hover:text-primary transition-colors border border-border rounded px-2 py-0.5"
-              >
-                {isCollapsed ? '查看回复' : '收起回复'}
-              </button>
+            <div id={'replies-' + node.id} className="reply-children" hidden={!expanded}>
+              {shown.map((child) => renderCommentNode(child, depth + 1, node.id))}
+              {expanded && pagination(page, replyCount, (p) => setBranchPage(node.id, p))}
             </div>
           </div>
         )}
       </div>
     )
-  }
-
-  const rootPageData = rootPages.get(rootPage)
-  const rootComments = rootPageData?.comments ?? []
-  const rootTotal = rootPageData?.total ?? 0
-  const isRootLoading = loadingKeys.has(`root:${rootPage}`)
-  const rootTotalPages = Math.ceil(rootTotal / PAGE_SIZE)
-
-  const handleRootPageChange = (page: number) => {
-    setRootPage(page)
-    if (!rootPages.has(page)) {
-      loadRootPage(page)
-    }
   }
 
   return (
     <div className="space-y-4" id="comment-input-area">
       <h3 className="text-lg font-bold text-foreground mb-4">
-        {dict.post?.comments || 'Comments'} ({count})
+        {dict.post.comments} ({count})
       </h3>
-
-      <HumanVerificationDialog isOpen={showCaptcha} onClose={() => setShowCaptcha(false)} purpose="comment" onVerified={handleSubmit} />
-
-      <div className="comment-composer flex gap-4 flex-col">
-        {replyTo && (
-          <div className="flex items-center justify-between text-sm text-muted bg-background p-2 rounded-lg border border-border">
-            <span>
-              {dict.post?.replyingTo || 'Replying to'}{' '}
-              <span className="font-medium text-foreground">{replyTo.username}</span>
-            </span>
-            <button onClick={() => setReplyTo(null)} className="hover:text-foreground">
-              {dict.common?.cancel || 'Cancel'}
+      <HumanVerificationDialog
+        isOpen={showCaptcha}
+        onClose={() => {
+          pending.current = null
+          setShowCaptcha(false)
+        }}
+        purpose="comment"
+        onVerified={handleSubmit}
+      />
+      <div className="comment-composer flex gap-4">
+        <Avatar src={currentUser?.avatarUrl} username={currentUser?.username || '?'} size={32} />
+        <div className="flex-1 space-y-3">
+          <textarea
+            value={newComment}
+            disabled={busy}
+            onChange={(e) => setNewComment(e.target.value)}
+            className="w-full rounded-lg border border-border bg-background p-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-[100px] resize-y text-foreground"
+            placeholder={dict.post.writeComment}
+            aria-label={dict.post.writeComment}
+          />
+          <div className="flex justify-end">
+            <button
+              onClick={() => handlePreSubmit(newComment, null)}
+              disabled={!thread || busy || loadingKeys.has('root') || !newComment.trim()}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {dict.post.postComment}
             </button>
-          </div>
-        )}
-        <div className="flex gap-4">
-          <Avatar src={currentUser?.avatarUrl} username={currentUser?.username || '?'} size={32} />
-          <div className="flex-1 space-y-3">
-            <textarea
-              ref={commentInput}
-              value={newComment}
-              onChange={e => setNewComment(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background p-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-[100px] resize-y text-foreground"
-              placeholder={dict.post?.writeComment || 'Write a comment...'}
-            ></textarea>
-            <div className="flex justify-end">
-              <button
-                onClick={handlePreSubmit}
-                disabled={loading || !newComment.trim()}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                {loading ? '...' : dict.post?.postComment || 'Post'}
-              </button>
-            </div>
           </div>
         </div>
       </div>
-
-      {rootTotal === 0 && !isRootLoading ? (
+      {failed ? (
+        <div role="alert" className="text-center text-muted py-4">
+          {dict.apiErrors.ERR_FAILED_TO_FETCH_COMMENTS}
+          <button
+            className="ml-2 underline"
+            onClick={() => {
+              setFailed(false)
+              setRetry((value) => value + 1)
+            }}
+          >
+            {dict.community.retry}
+          </button>
+        </div>
+      ) : !thread ? (
+        <span role="status" className="text-xs text-muted">
+          {dict.common.loading}
+        </span>
+      ) : thread.total === 0 ? (
         <div className="text-center text-muted py-4">{dict.community.noReplies}</div>
       ) : (
-        <div className="comment-list">
-          {rootComments
-            .filter(c => !c.parentId)
-            .map(rootNode => renderCommentNode(rootNode, 0))}
-          {isRootLoading && <span className="text-xs text-muted-foreground">{dict.common.loading}</span>}
-          {renderPagination(rootPage, rootTotalPages, handleRootPageChange)}
+        <div className="comment-list" aria-busy={loadingKeys.has('root')}>
+          {thread.pages.get(rootPage)?.map((root) => renderCommentNode(root, 0, root.id))}
+          {pagination(rootPage, thread.total, showRootPage)}
         </div>
       )}
     </div>

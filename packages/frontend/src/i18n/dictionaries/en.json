@@ -2,6 +2,8 @@
   "community": {
     "language": "en",
     "noReplies": "No replies yet. Start the discussion.",
+    "hideReplies": "Hide replies",
+    "showReplies": "Show replies",
     "paperTitle": "Manuscript title",
     "abstract": "Abstract (optional)",
     "pdfOnly": "Choose a PDF file.",
