@@ -135,10 +135,12 @@ export function PostActions({
   );
 
   return (
-    <div className="flex items-center justify-between border-t border-border pt-4">
+    <div className="article-actions">
       <div className="flex items-center space-x-6 text-muted">
         <button 
           onClick={handleUpvote}
+          title={dict.community.likes}
+          aria-pressed={hasUpvoted}
           disabled={loading}
           className={`flex items-center space-x-2 transition-colors hover:text-primary ${hasUpvoted ? 'text-primary' : ''}`}
         >
@@ -149,6 +151,8 @@ export function PostActions({
       <div className="flex items-center space-x-4 text-muted">
         <button 
           onClick={handleBookmark}
+          title={dict.profile.bookmarks}
+          aria-pressed={hasBookmarked}
           disabled={loading}
           className={`flex items-center space-x-2 transition-colors hover:text-primary ${hasBookmarked ? 'text-primary fill-primary' : ''}`}
         >
@@ -157,6 +161,7 @@ export function PostActions({
         </button>
         <button
           onClick={handleShare}
+          title={dict.post?.share || 'Share'}
           className="transition-colors hover:text-foreground"
         >
           <Share className="h-5 w-5" />

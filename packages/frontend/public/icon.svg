@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#4f46e5"/>
-  <text x="256" y="330" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="240" font-weight="700" fill="#ffffff" text-anchor="middle">M</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" color="#FF6333" role="img" aria-labelledby="kolo-mark-title kolo-mark-desc">
+  <title id="kolo-mark-title">KoloStudio 几何 K</title>
+  <desc id="kolo-mark-desc">由一条封闭路径构成的完整实心 K。使用柔和外角和对称的斜切臂，无断环、节点或叠加笔画。</desc>
+  <path fill="currentColor" d="M27 16H39Q47 16 47 24V50L78 19Q81 16 85 16H102Q112 16 105 24L65 64L105 104Q112 112 102 112H85Q81 112 78 109L47 78V104Q47 112 39 112H27Q19 112 19 104V24Q19 16 27 16Z"/>
 </svg>

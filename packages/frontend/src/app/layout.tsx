@@ -12,25 +12,28 @@ import { CookieConsentModal } from '../components/CookieConsentModal'
 import { ToastProvider } from '../components/ui/Toast'
 import { SWRegister } from '../components/SWRegister'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://kolobbs.kolostudio.fun'
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://bbs.kolostu.top'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'MyndBBS - Modern Community',
-    template: '%s | MyndBBS',
+    default: 'KoloStudio BBS',
+    template: '%s | KoloStudio BBS',
   },
-  description: 'A clean, fast, and secure community platform.',
+  description: 'KoloStudio — 交流技术、分享作品、参与社区讨论。',
   openGraph: {
     type: 'website',
-    siteName: 'MyndBBS',
+    siteName: 'KoloStudio BBS',
     url: SITE_URL,
   },
   manifest: '/api/pwa/manifest',
 }
 
 export const viewport = {
-  themeColor: '#4f46e5',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#faf9f7' },
+    { media: '(prefers-color-scheme: dark)', color: '#16191d' },
+  ],
 }
 
 export default async function RootLayout({
@@ -53,7 +56,7 @@ export default async function RootLayout({
 <PasskeyBanner />
               <Header locale={locale} />
               <CookieConsentModal />
-              <div className="flex-1">{children}</div>
+              <div id="content" className="min-w-0 flex-1" tabIndex={-1}>{children}</div>
             </ToastProvider>
           </TranslationProvider>
         </ThemeProvider>

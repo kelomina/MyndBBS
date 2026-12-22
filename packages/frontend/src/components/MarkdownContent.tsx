@@ -8,22 +8,20 @@ import { remarkDisplayMath } from '../lib/markdown/markdownPlugins'
 
 interface MarkdownContentProps {
   content: string
+  preview?: boolean
 }
 
-/**
- * Renders forum markdown (GitHub-flavored + KaTeX math) as static HTML.
- *
- * This is a server component: `rehype-katex` runs at request/build time and
- * produces the math markup in the server-rendered HTML, so no client-side math
- * pass is needed. The sanitizer runs *before* `rehype-katex` (see
- * `katexSanitizeSchema`), which is the ordering recommended by
- * `rehype-sanitize`.
+/** Preview uses native MathML so the editor can keep its strict style policy.
+ * Sanitize user markup before KaTeX generates trusted math elements in both views.
  */
-export function MarkdownContent({ content }: MarkdownContentProps) {
+export function MarkdownContent({ content, preview = false }: MarkdownContentProps) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath, remarkDisplayMath]}
-      rehypePlugins={[[rehypeSanitize, katexSanitizeSchema], rehypeKatex]}
+      rehypePlugins={[
+        [rehypeSanitize, katexSanitizeSchema],
+        [rehypeKatex, { output: preview ? 'mathml' : 'htmlAndMathml' }],
+      ]}
     >
       {content}
     </ReactMarkdown>

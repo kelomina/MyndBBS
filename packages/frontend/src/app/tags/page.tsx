@@ -35,9 +35,9 @@ export default async function TagsPage() {
   const dict = await getDictionary(locale);
 
   return (
-    <main className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8">
+    <main className="site-width community-grid inner-grid">
       <Sidebar dict={dict} />
-      <div className="flex-1 py-6 md:pl-8">
+      <div className="section-content">
         <div className="mx-auto max-w-3xl">
           <h1 className="mb-2 text-3xl font-bold text-foreground">{dict.tags?.title || 'Topics'}</h1>
           <p className="mb-8 text-muted">{dict.tags?.subtitle || 'Browse conversations by topic tag.'}</p>
@@ -49,12 +49,12 @@ export default async function TagsPage() {
               {dict.tags?.empty || 'No tags yet'}
             </div>
           ) : (
-            <div className="flex flex-wrap gap-3">
+            <div className="topic-index">
               {tags.map((tag) => (
                 <Link
                   key={tag.name}
                   href={`/tags/${encodeURIComponent(tag.name)}`}
-                  className="group rounded-xl border border-border bg-card px-5 py-4 shadow-sm transition-colors hover:border-primary/50"
+                  className="group directory-item"
                 >
                   <div className="text-lg font-semibold text-primary group-hover:underline"># {tag.name}</div>
                   <div className="text-xs text-muted">

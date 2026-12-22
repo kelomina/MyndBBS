@@ -835,7 +835,7 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 h-[calc(100vh-4rem)] flex flex-col">
+    <div className="conversation-page">
       {previewImage && (
         <div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={() => setPreviewImage(null)}>
           <Image src={previewImage} width={1600} height={900} unoptimized className="max-w-full max-h-full object-contain animate-in zoom-in-95 duration-200" alt="Preview" />

@@ -1,3 +1,4 @@
+import { BookOpenText, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { headers } from 'next/headers'
 import { Sidebar } from '../../components/layout/Sidebar'
@@ -11,6 +12,36 @@ export default async function JournalsPage() {
   const locale = ((await headers()).get('x-locale') || defaultLocale) as Locale
   const dict = await getPublicDictionary(locale)
   let journals: Array<{ id: string; slug: string; name: string; description: string | null }> = []
-  try { const response = await serverFetch('/api/journals'); if (response.ok) journals = await response.json() } catch { /* public page remains usable when API is unavailable */ }
-  return <main className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8"><Sidebar dict={dict} /><div className="flex-1 py-6 md:pl-8"><div className="mx-auto max-w-3xl space-y-4"><h1 className="text-2xl font-bold">{dict.common?.journals || 'Journals'}</h1>{journals.length === 0 ? <p className="text-muted">No journals available.</p> : journals.map((journal) => <Link key={journal.id} href={`/journals/${encodeURIComponent(journal.slug)}`} className="block rounded-xl border border-border bg-white p-5 hover:shadow-sm"><h2 className="font-semibold">{journal.name}</h2>{journal.description && <p className="mt-1 text-sm text-muted">{journal.description}</p>}</Link>)}</div></div></main>
+  let failed = false
+  try {
+    const response = await serverFetch('/api/journals')
+    if (response.ok) journals = await response.json()
+    else failed = true
+  } catch {
+    failed = true
+  }
+  return (
+    <main className="site-width community-grid inner-grid">
+      <Sidebar dict={dict} />
+      <div className="section-content">
+        <h1>{dict.common.journals}</h1>
+        <p className="text-muted">{dict.community.journalIntro}</p>
+        {failed || journals.length === 0 ? (
+          <div className="quiet-state">
+            <BookOpenText size={40} strokeWidth={1.5} aria-hidden />
+            {failed ? dict.community.unavailable : dict.community.journalEmpty}
+          </div>
+        ) : journals.map((journal) => (
+          <Link key={journal.id} href={`/journals/${encodeURIComponent(journal.slug)}`} className="journal-row">
+            <BookOpenText size={24} aria-hidden />
+            <div>
+              <h2>{journal.name}</h2>
+              {journal.description && <p>{journal.description}</p>}
+            </div>
+            <ChevronRight size={17} aria-hidden />
+          </Link>
+        ))}
+      </div>
+    </main>
+  )
 }

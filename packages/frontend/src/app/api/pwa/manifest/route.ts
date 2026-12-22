@@ -6,13 +6,13 @@ import { NextResponse } from 'next/server';
  */
 export function GET(): NextResponse {
   const manifest = {
-    name: 'MyndBBS - Modern Community',
-    short_name: 'MyndBBS',
-    description: 'A clean, fast, and secure community platform.',
+    name: 'KoloStudio BBS',
+    short_name: 'KoloStudio BBS',
+    description: 'KoloStudio — 交流技术、分享作品、参与社区讨论。',
     start_url: '/',
     display: 'standalone',
-    background_color: '#0b0f19',
-    theme_color: '#4f46e5',
+    background_color: '#f6f6f5',
+    theme_color: '#ff6333',
     icons: [
       {
         src: '/icon.svg',

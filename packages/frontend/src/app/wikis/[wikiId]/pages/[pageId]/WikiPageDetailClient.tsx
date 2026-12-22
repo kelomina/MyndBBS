@@ -160,7 +160,7 @@ export function WikiPageDetailClient({ dict, wikiId, pageId }: WikiPageDetailCli
       </div>
 
       <div className="bg-card rounded-xl p-8 shadow-sm border border-border/50">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           {isEditing ? (
             <input
               type="text"
@@ -171,7 +171,7 @@ export function WikiPageDetailClient({ dict, wikiId, pageId }: WikiPageDetailCli
           ) : (
             <h1 className="text-3xl font-bold text-foreground">{page.title}</h1>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isEditing ? (
               <>
                 <Button

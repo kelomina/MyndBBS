@@ -59,6 +59,7 @@ export function CommentsSection({ postId, dict, initialCount }: { postId: string
   const [loading, setLoading] = useState(false)
   const [count, setCount] = useState(initialCount)
   const [replyTo, setReplyTo] = useState<{ id: string; username: string } | null>(null)
+  const commentInput = useRef<HTMLTextAreaElement>(null)
   const { user: currentUser } = useCurrentUser()
   const [showCaptcha, setShowCaptcha] = useState(false)
   const captchaRequired = useHumanVerificationRequirement('comment')
@@ -409,6 +410,7 @@ export function CommentsSection({ postId, dict, initialCount }: { postId: string
     const parentComment = allComments.find(c => c.id === parentId)
     if (parentComment) {
       setReplyTo({ id: parentId, username: parentComment.author?.username || 'Unknown' })
+      commentInput.current?.focus({ preventScroll: true })
       document.getElementById('comment-input-area')?.scrollIntoView({ behavior: 'smooth' })
     }
   }
@@ -622,7 +624,7 @@ export function CommentsSection({ postId, dict, initialCount }: { postId: string
       : toVisiblePreviewComments(storedPreviewChildren ?? node.previewReplies ?? [])
 
     return (
-      <div key={node.id} className="mt-4">
+      <div key={node.id}>
         {commentItem}
 
         {!isLoaded && replyCount > 0 && (
@@ -736,7 +738,7 @@ export function CommentsSection({ postId, dict, initialCount }: { postId: string
 
       <HumanVerificationDialog isOpen={showCaptcha} onClose={() => setShowCaptcha(false)} purpose="comment" onVerified={handleSubmit} />
 
-      <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 flex gap-4 flex-col">
+      <div className="comment-composer flex gap-4 flex-col">
         {replyTo && (
           <div className="flex items-center justify-between text-sm text-muted bg-background p-2 rounded-lg border border-border">
             <span>
@@ -752,6 +754,7 @@ export function CommentsSection({ postId, dict, initialCount }: { postId: string
           <Avatar src={currentUser?.avatarUrl} username={currentUser?.username || '?'} size={32} />
           <div className="flex-1 space-y-3">
             <textarea
+              ref={commentInput}
               value={newComment}
               onChange={e => setNewComment(e.target.value)}
               className="w-full rounded-lg border border-border bg-background p-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-[100px] resize-y text-foreground"
@@ -771,13 +774,13 @@ export function CommentsSection({ postId, dict, initialCount }: { postId: string
       </div>
 
       {rootTotal === 0 && !isRootLoading ? (
-        <div className="text-center text-muted py-4">No comments yet. Be the first to comment!</div>
+        <div className="text-center text-muted py-4">{dict.community.noReplies}</div>
       ) : (
-        <div className="space-y-0">
+        <div className="comment-list">
           {rootComments
             .filter(c => !c.parentId)
             .map(rootNode => renderCommentNode(rootNode, 0))}
-          {isRootLoading && <span className="text-xs text-muted-foreground">Loading...</span>}
+          {isRootLoading && <span className="text-xs text-muted-foreground">{dict.common.loading}</span>}
           {renderPagination(rootPage, rootTotalPages, handleRootPageChange)}
         </div>
       )}

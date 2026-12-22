@@ -28,13 +28,14 @@ export default function SettingsPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="settings-page">
       <h1 className="text-3xl font-bold text-foreground mb-8">{dict.profile.accountSettings}</h1>
       
       <div className="flex flex-col md:flex-row gap-8">
         {/* Settings Nav */}
-        <nav className="w-full md:w-64 flex flex-col gap-1 shrink-0">
+        <nav className="settings-nav">
           <button
+            aria-pressed={activeTab === 'profile'}
             onClick={() => setActiveTab('profile')}
             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === 'profile' ? 'bg-card text-foreground shadow-sm border border-border/50' : 'text-muted hover:bg-card hover:text-foreground'}`}
           >
@@ -42,24 +43,28 @@ export default function SettingsPage() {
           </button>
 
           <button
+            aria-pressed={activeTab === 'journals'}
             onClick={() => setActiveTab('journals')}
             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === 'journals' ? 'bg-card text-foreground shadow-sm border border-border/50' : 'text-muted hover:bg-card hover:text-foreground'}`}
           >
-            <BookOpen className="h-4 w-4" /> 期刊中心
+            <BookOpen className="h-4 w-4" /> {dict.community.journalCenter}
           </button>
           <button 
+            aria-pressed={activeTab === 'security'}
             onClick={() => setActiveTab('security')}
             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === 'security' ? 'bg-card text-foreground shadow-sm border border-border/50' : 'text-muted hover:bg-card hover:text-foreground'}`}
           >
             <Shield className="h-4 w-4" /> {dict.profile.securityPasskeys}
           </button>
           <button
+            aria-pressed={activeTab === 'sessions'}
             onClick={() => setActiveTab('sessions')}
             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === 'sessions' ? 'bg-card text-foreground shadow-sm border border-border/50' : 'text-muted hover:bg-card hover:text-foreground'}`}
           >
             <Monitor className="h-4 w-4" /> {dict.profile.activeSessions}
           </button>
           <button
+            aria-pressed={activeTab === 'privacy'}
             onClick={() => setActiveTab('privacy')}
             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === 'privacy' ? 'bg-card text-foreground shadow-sm border border-border/50' : 'text-muted hover:bg-card hover:text-foreground'}`}
           >
@@ -67,6 +72,7 @@ export default function SettingsPage() {
           </button>
 
           <button
+            aria-pressed={activeTab === 'notifications'}
             onClick={() => setActiveTab('notifications')}
             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === 'notifications' ? 'bg-card text-foreground shadow-sm border border-border/50' : 'text-muted hover:bg-card hover:text-foreground'}`}
           >
@@ -84,7 +90,7 @@ export default function SettingsPage() {
         </nav>
 
         {/* Settings Content Area */}
-        <div className="flex-1">
+        <div className="settings-body min-w-0 flex-1">
           {activeTab === 'profile' && <ProfileSettings />}
           {activeTab === 'security' && <SecuritySettings />}
           {activeTab === 'sessions' && <SessionManagement />}
@@ -92,10 +98,10 @@ export default function SettingsPage() {
           {activeTab === 'notifications' && <EmailNotificationsPanel />}
           {activeTab === 'journals' && (
             <div className="rounded-xl border border-border bg-card p-6 space-y-4">
-              <h2 className="text-xl font-semibold">期刊中心</h2>
-              <p className="text-sm text-muted">浏览期刊并进入投稿页面。</p>
+              <h2 className="text-xl font-semibold">{dict.community.journalCenter}</h2>
+              <p className="text-sm text-muted">{dict.community.journalBlurb}</p>
               <div className="flex flex-wrap gap-3">
-                <Link href="/journals" className="rounded-lg bg-primary px-4 py-2 text-sm text-white">浏览期刊</Link>
+                <Link href="/journals" className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">{dict.community.journalBrowse}</Link>
               </div>
             </div>
           )}

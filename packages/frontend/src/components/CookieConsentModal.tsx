@@ -10,6 +10,7 @@ import {
 } from '@/lib/cookiePreferences';
 import { useTranslation } from './TranslationProvider';
 import { Button } from './ui/Button';
+import { Cookie } from 'lucide-react'
 
 /**
  * Callers: [RootLayout]
@@ -27,6 +28,7 @@ import { Button } from './ui/Button';
 export const CookieConsentModal = () => {
   const dict = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false)
   const [preferences, setPreferences] = useState<CookiePreferences>(DEFAULT_COOKIE_PREFERENCES);
 
   useEffect(() => {
@@ -79,21 +81,21 @@ export const CookieConsentModal = () => {
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-card text-card-foreground border border-border shadow-2xl rounded-2xl w-full max-w-lg overflow-hidden flex flex-col">
-        <div className="p-6 overflow-y-auto max-h-[80vh]">
-          <h2 className="text-2xl font-bold mb-4">{dict.consent?.title || 'Terms of Service & Privacy Policy'}</h2>
+    <div className="consent-notice" role="region" aria-labelledby="consent-heading">
+      <div className="consent-panel">
+        <div className="consent-summary">
+          <h2 id="consent-heading" className="flex items-center gap-2 text-base font-semibold mb-2"><Cookie size={18} aria-hidden />{dict.consent?.title || 'Terms of Service & Privacy Policy'}</h2>
           <p className="text-muted-foreground mb-4 text-sm leading-relaxed">
             {dict.consent?.description || "We use cookies and similar technologies to enhance your experience, analyze our traffic, and personalize content. By clicking 'Accept All', you agree to the storing of cookies on your device. You can manage your preferences below. These preferences will sync with your account."}
           </p>
 
-          <div className="space-y-4 mt-6">
+          <div className="space-y-3 my-4" id="consent-options" hidden={!showSettings}>
             <div className="flex items-center justify-between p-3 border border-border rounded-lg bg-muted/30">
               <div>
                 <h3 className="font-semibold">{dict.consent?.essential || 'Essential Cookies'}</h3>
                 <p className="text-xs text-muted-foreground">{dict.consent?.essentialDesc || 'Required for the website to function properly.'}</p>
               </div>
-              <input type="checkbox" checked disabled className="w-5 h-5 accent-primary cursor-not-allowed opacity-50" />
+              <input type="checkbox" aria-label={dict.consent.essential} checked disabled className="w-5 h-5 accent-primary cursor-not-allowed opacity-50" />
             </div>
 
             <div className="flex items-center justify-between p-3 border border-border rounded-lg">
@@ -103,6 +105,7 @@ export const CookieConsentModal = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label={dict.consent.analytics}
                 checked={preferences.analytics}
                 onChange={(e) => setPreferences({ ...preferences, analytics: e.target.checked })}
                 className="w-5 h-5 accent-primary cursor-pointer"
@@ -116,6 +119,7 @@ export const CookieConsentModal = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label={dict.consent.marketing}
                 checked={preferences.marketing}
                 onChange={(e) => setPreferences({ ...preferences, marketing: e.target.checked })}
                 className="w-5 h-5 accent-primary cursor-pointer"
@@ -123,16 +127,22 @@ export const CookieConsentModal = () => {
             </div>
           </div>
 
-          <div className="mt-6 text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {dict.consent?.readMore || 'Read more about our'} <Link href="/terms" className="underline text-primary">{dict.consent?.terms || 'Terms'}</Link> {dict.consent?.and || 'and'} <Link href="/privacy" className="underline text-primary">{dict.consent?.privacy || 'Privacy Policy'}</Link>.
           </div>
         </div>
 
-        <div className="border-t border-border p-4 bg-muted/20 flex justify-end gap-3 flex-wrap">
-          <Button variant="outline" onClick={handleSavePreferences}>
+        <div className="consent-buttons">
+          <button type="button" className="text-sm text-muted hover:text-primary"
+            aria-expanded={showSettings} aria-controls="consent-options" onClick={() => setShowSettings(v => !v)}>
+            {showSettings ? dict.community.hide : dict.community.expand}
+          </button>
+          {showSettings ? <Button variant="outline" onClick={handleSavePreferences}>
             {dict.consent?.savePreferences || 'Save Preferences'}
-          </Button>
-          <Button onClick={handleAcceptAll}>
+          </Button> : <Button variant="outline" onClick={() => void handleSave({ essential: true, analytics: false, marketing: false })}>
+            {dict.community.necessary}
+          </Button>}
+          <Button variant="outline" onClick={handleAcceptAll}>
             {dict.consent?.acceptAll || 'Accept All'}
           </Button>
         </div>

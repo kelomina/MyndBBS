@@ -279,10 +279,10 @@ export default function MessagesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <div className="flex items-center justify-between mb-8">
+    <div className="inbox-page">
+      <div className="inbox-header">
                 <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-          <MessageSquare className="h-8 w-8 text-primary" />
+          <MessageSquare className="h-6 w-6 text-primary" />
           {dict.messages.title}
         </h1>
         <Link

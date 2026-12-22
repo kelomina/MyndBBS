@@ -78,17 +78,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <TranslationProvider dict={dict}>
-      <div className="flex min-h-screen w-full bg-background">
-        <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-card sm:flex">
+      <div className="admin-shell">
+        <aside className="admin-menu">
           <div className="flex h-16 items-center border-b border-border px-6">
             <Link href="/admin" className="text-xl font-bold tracking-tight text-primary">
-              Admin Panel
+              {dict.profile.adminDashboard}
             </Link>
           </div>
-          <nav className="flex-1 space-y-1 px-4 py-4">
+          <nav className="admin-links" aria-label={dict.admin.dashboard}>
             {isAdmin && (
               <Link
                 href="/admin/users"
+                aria-current={pathname === '/admin/users' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <Users className="h-5 w-5" />
@@ -98,6 +99,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isAdmin && (
               <Link
                 href="/admin/categories"
+                aria-current={pathname === '/admin/categories' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <FolderTree className="h-5 w-5" />
@@ -106,6 +108,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             )}
             <Link
               href="/admin/badges"
+                aria-current={pathname === '/admin/badges' ? 'page' : undefined}
               className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <Award className="h-5 w-5" />
@@ -113,6 +116,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </Link>
             <Link
               href="/admin/moderation"
+                aria-current={pathname === '/admin/moderation' ? 'page' : undefined}
               className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <ShieldAlert className="h-5 w-5" />
@@ -121,6 +125,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isAdmin && (
               <Link
                 href="/admin/recycle"
+                aria-current={pathname === '/admin/recycle' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <Trash2 className="h-5 w-5" />
@@ -130,6 +135,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isAdmin && (
               <Link
                 href="/admin/protection"
+                aria-current={pathname === '/admin/protection' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <ShieldAlert className="h-5 w-5" />
@@ -139,6 +145,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isAdmin && (
               <Link
                 href="/admin/plugins"
+                aria-current={pathname === '/admin/plugins' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <Plug className="h-5 w-5" />
@@ -148,6 +155,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isAdmin && (
               <Link
                 href="/admin/stats"
+                aria-current={pathname === '/admin/stats' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <BarChart3 className="h-5 w-5" />
@@ -157,6 +165,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isSuperAdmin && (
               <Link
                 href="/admin/routes"
+                aria-current={pathname === '/admin/routes' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <ShieldCheck className="h-5 w-5" />
@@ -166,6 +175,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isSuperAdmin && (
               <Link
                 href="/admin/email"
+                aria-current={pathname === '/admin/email' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <Mail className="h-5 w-5" />
@@ -178,6 +188,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isSuperAdmin && (
               <Link
                 href="/admin/db"
+                aria-current={pathname === '/admin/db' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <Database className="h-5 w-5" />
@@ -187,6 +198,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isSuperAdmin && (
               <Link
                 href="/admin/domain"
+                aria-current={pathname === '/admin/domain' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <Globe className="h-5 w-5" />
@@ -199,6 +211,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isSuperAdmin && (
               <Link
                 href="/admin/audit-logs"
+                aria-current={pathname === '/admin/audit-logs' ? 'page' : undefined}
                 className="flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <ScrollText className="h-5 w-5" />
@@ -210,18 +223,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-40 flex h-16 items-center border-b border-border bg-background/80 px-6 backdrop-blur-md">
-            <div className="flex items-center sm:hidden">
-              <Link href="/admin" className="text-lg font-bold text-primary">
-                Admin
-              </Link>
-            </div>
-            <div className="hidden text-sm font-medium text-muted-foreground sm:block">
-              {dict.admin?.dashboard || 'Dashboard'}
-            </div>
-          </header>
 
-          <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
+
+          <main className="admin-content">{children}</main>
         </div>
       </div>
     </TranslationProvider>

@@ -18,6 +18,7 @@ export const getPublicDictionary = async (locale: Locale): Promise<Dictionary> =
   const dict = await getDictionary(locale)
 
   return {
+    community: dict.community,
     common: pick(dict.common, [
       'searchPlaceholder',
       'newPost',

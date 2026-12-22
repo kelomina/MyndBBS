@@ -4,6 +4,7 @@ import { Locale, defaultLocale } from '../../i18n/config'
 import { getPublicDictionary } from '../../i18n/public-dictionary'
 import { PostList } from '../../components/PostList'
 import { SearchRateLimitIsland } from '../../components/SearchRateLimitIsland'
+import { Search } from 'lucide-react'
 import Link from 'next/link'
 import { serverFetch } from '../../lib/bff/serverApi'
 import { getSsrRateLimitInfo } from '../../lib/rate-limit/ssr-rate-limit'
@@ -50,11 +51,11 @@ export default async function SearchPage({
   const resultsTitle = dict.search.resultsFor.replace('{q}', q)
 
   return (
-    <main className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8">
+    <main className="site-width community-grid inner-grid">
       <Sidebar dict={dict} />
 
       {/* Main Content Area */}
-      <div className="flex-1 py-6 md:pl-8">
+      <div className="section-content">
         <div className="mx-auto max-w-3xl space-y-8">
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-foreground">
@@ -62,12 +63,17 @@ export default async function SearchPage({
             </h1>
           </div>
 
+          <form action="/search" className="search-again" role="search">
+            <input name="q" type="search" defaultValue={q} key={q} placeholder={dict.community.searchHelp}
+              aria-label={dict.common.search} required />
+            <button className="compose-link" type="submit"><Search size={16} />{dict.common.search}</button>
+          </form>
           {q && rateLimited ? (
             <SearchRateLimitIsland q={q} initialRetryAfterSec={rateLimited.retryAfterSec} dict={dict} />
           ) : (
             <>
               {q && posts.length === 0 && users.length === 0 && (
-                <div data-testid="empty-state" className="text-center text-muted py-10">{dict.search.noResults}</div>
+                <div data-testid="empty-state" className="quiet-state">{dict.search.noResults}<p>{dict.community.noResults}</p></div>
               )}
 
               {users.length > 0 && (
@@ -77,7 +83,7 @@ export default async function SearchPage({
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {users.map((user) => (
-                      <Link key={user.id} href={`/u/${user.username}`} className="block">
+                      <Link key={user.id} href={`/u/${encodeURIComponent(user.username)}`} className="block">
                         <div className="flex items-center space-x-3 rounded-xl bg-card p-4 shadow-sm transition-shadow hover:shadow-md border border-border/50">
                           <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-bold text-lg">
                             {user.username?.[0]?.toUpperCase() || '?'}

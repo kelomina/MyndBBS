@@ -18,10 +18,10 @@ export function LanguageSwitcher({ currentLocale }: { currentLocale: Locale }) {
   return (
     <button
       onClick={toggleLanguage}
-      className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted transition-colors hover:bg-background hover:text-foreground"
+      className="icon-tool language-switch"
       title={dict.common.toggleLanguage}
     >
-      <Globe className="h-5 w-5" suppressHydrationWarning />
+      <Globe size={18} suppressHydrationWarning />
       <span className="sr-only">{dict.common.toggleLanguage}</span>
     </button>
   );

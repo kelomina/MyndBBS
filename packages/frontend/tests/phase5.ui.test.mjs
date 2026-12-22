@@ -48,7 +48,9 @@ test('phase5: bio, drafts, hover card, PWA and API docs', async (t) => {
   });
 
   await t.test('G18: PWA manifest route, service worker and production registration', () => {
-    assert.match(manifestRoute, /short_name: 'MyndBBS'/);
+    assert.match(manifestRoute, /short_name: 'KoloStudio BBS'/);
+    assert.match(manifestRoute, /src: '\/icon\.svg'/);
+    assert.match(manifestRoute, /theme_color: '#ff6333'/);
     assert.match(manifestRoute, /display: 'standalone'/);
     assert.match(manifestRoute, /application\/manifest\+json/);
     assert.match(swRoute, /addEventListener\('fetch'/);

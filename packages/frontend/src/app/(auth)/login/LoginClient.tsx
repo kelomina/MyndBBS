@@ -174,24 +174,11 @@ export function LoginClient({ dict }: { dict: Dictionary }) {
           {ssoChecking ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>正在检查登录状态...</span>
+              <span>{dict.community.check}</span>
             </>
           ) : (
             <>
-              <svg className="h-5 w-5" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                <rect width="28" height="28" rx="8" fill="#0EA5E9" />
-                <text
-                  x="14"
-                  y="19.8"
-                  textAnchor="middle"
-                  fontFamily="Arial, Helvetica, sans-serif"
-                  fontSize="16"
-                  fontWeight="800"
-                  fill="white"
-                >
-                  K
-                </text>
-              </svg>
+              <span className="brand-mark sso-mark" aria-hidden />
               <span>{dict.auth.signInWithKoloSso}</span>
             </>
           )}
@@ -219,11 +206,12 @@ export function LoginClient({ dict }: { dict: Dictionary }) {
           )}
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-foreground">
+              <label htmlFor="login-email" className="block text-sm font-medium text-foreground">
                 {dict.auth.emailAddress}
               </label>
               <input
                 type="text"
+                id="login-email" autoComplete="username"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -232,11 +220,12 @@ export function LoginClient({ dict }: { dict: Dictionary }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-foreground">
+              <label htmlFor="login-password" className="block text-sm font-medium text-foreground">
                 {dict.auth.password}
               </label>
               <input
                 type="password"
+                id="login-password" autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -248,10 +237,10 @@ export function LoginClient({ dict }: { dict: Dictionary }) {
           <div className="flex items-center justify-between">
             <div className="flex items-center">
               <input
-                type="checkbox"
+                type="checkbox" id="login-remember"
                 className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               />
-              <label className="ml-2 block text-sm text-muted">{dict.auth.rememberMe}</label>
+              <label htmlFor="login-remember" className="ml-2 block text-sm text-muted">{dict.auth.rememberMe}</label>
             </div>
             <div className="text-sm">
               <Link
@@ -283,7 +272,7 @@ export function LoginClient({ dict }: { dict: Dictionary }) {
         <button
           type="button"
           onClick={() => setUiMode('password')}
-          className="mt-1 block w-full text-center text-[11px] font-medium leading-4 text-muted/70 hover:text-foreground hover:underline hover:underline-offset-2"
+          className="mt-1 block w-full text-center py-2 text-sm font-medium leading-5 text-muted hover:text-foreground hover:underline hover:underline-offset-2"
         >
           {dict.auth.cannotUsePasskey}
         </button>

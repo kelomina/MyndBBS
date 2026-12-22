@@ -15,5 +15,17 @@ export default async function JournalDetailPage({ params }: { params: Promise<{ 
   let journal: { name: string; description: string | null } | null = null
   try { const response = await serverFetch(`/api/journals/by-slug/${encodeURIComponent(decodeURIComponent(slug))}`); if (response.ok) journal = await response.json() } catch { /* handled as not found */ }
   if (!journal) notFound()
-  return <main className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8"><Sidebar dict={dict} /><div className="flex-1 py-6 md:pl-8"><article className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-6"><h1 className="text-3xl font-bold">{journal.name}</h1>{journal.description && <p className="mt-3 text-muted">{journal.description}</p>}<div className="mt-8"><Link href={`/journals/${encodeURIComponent(slug)}/submit`} className="rounded bg-primary px-4 py-2 text-white">提交稿件</Link></div></article></div></main>
+  return (
+    <main className="site-width community-grid inner-grid">
+      <Sidebar dict={dict} />
+      <article className="section-content">
+        <Link href="/journals" className="breadcrumbs">&larr; {dict.common.journals}</Link>
+        <h1>{journal.name}</h1>
+        {journal.description && <p className="mb-7 leading-8 text-muted">{journal.description}</p>}
+        <Link href={`/journals/${encodeURIComponent(decodeURIComponent(slug))}/submit`} className="compose-link">
+          {dict.community.submit}
+        </Link>
+      </article>
+    </main>
+  )
 }

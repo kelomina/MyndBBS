@@ -54,7 +54,7 @@ export function EditPostForm({ dict, initialPost }: { dict: Dictionary; initialP
 
   return (
     <>
-      <div className="mb-8 flex items-center justify-between">
+      <div className="writer-head"><h1>{dict.community.edit}</h1>
         <button onClick={() => router.back()} className="flex items-center text-sm font-medium text-muted hover:text-foreground transition-colors">
           &larr; {dict.post.backToHome}
         </button>

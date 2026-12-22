@@ -163,7 +163,7 @@ export default function FriendsPage() {
   const blockedList = friendships.filter(f => f.status === 'BLOCKED' && f.requesterId === myId);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="inbox-page friends-page">
       <HumanVerificationDialog isOpen={showCaptcha} onClose={() => setShowCaptcha(false)} purpose="friendRequest" onVerified={handleCaptchaSuccess} />
       <div className="flex items-center gap-4 mb-6">
         <Link href="/messages" className="p-2 rounded-full hover:bg-accent/50 text-muted transition-colors">
@@ -176,13 +176,13 @@ export default function FriendsPage() {
 
       <div className="bg-card border border-border rounded-xl p-6 mb-8 shadow-sm">
         <h2 className="font-semibold mb-4">{dict.messages?.addFriend || "Add a Friend"}</h2>
-        <form onSubmit={handleAddFriend} className="flex gap-2">
+        <form onSubmit={handleAddFriend} className="flex flex-wrap gap-2">
           <input
             type="text"
             value={targetUsername}
             onChange={e => setTargetUsername(e.target.value)}
             placeholder={dict.messages?.enterUsernameToAdd || "Enter username to add"}
-            className="border border-border bg-background rounded-lg px-4 py-2 flex-1 focus:ring-1 focus:ring-primary outline-none"
+            className="border border-border bg-background rounded-lg px-4 py-2 flex-1 min-w-0 focus:ring-1 focus:ring-primary outline-none"
           />
           <button type="submit" disabled={!targetUsername.trim()} className="bg-primary text-primary-foreground px-6 py-2 rounded-lg font-medium hover:bg-primary/90 disabled:opacity-50">
             {dict.messages?.sendRequest || "Send Request"}

@@ -1,4 +1,5 @@
 'use client';
+import { MarkdownContent } from './MarkdownContent'
 
 import { useRef, useState } from 'react';
 import {
@@ -319,10 +320,15 @@ export function PostEditor({
     }
   };
 
+  const [preview, setPreview] = useState(false)
   return (
-    <div className="space-y-6">
-      <div className="flex gap-4">
-        <select 
+    <div className="post-editor">
+      <div className="editor-options">
+        <div role="group" className="editor-modes" aria-label={dict.community.display}>
+          <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>{dict.community.write}</button>
+          <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}>{dict.community.preview}</button>
+        </div>
+        <select aria-label={dict.community.category}
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
           className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary w-48"
@@ -338,15 +344,19 @@ export function PostEditor({
 
       <input 
         type="text" 
+        aria-label={dict.post.postTitle}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder={dict.post?.postTitle || 'Title'}
-        className="w-full bg-transparent text-4xl font-bold text-foreground placeholder-muted focus:outline-none"
+        className="editor-title"
       />
 
-      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden flex flex-col min-h-[400px]">
+      {preview && <div className="article-body editor-preview prose dark:prose-invert">
+        {content.trim() ? <MarkdownContent content={content} preview /> : <p>{dict.community.emptyPreview}</p>}
+      </div>}
+      <div className="editor-area" hidden={preview}>
         {/* Toolbar */}
-        <div className="flex items-center gap-1 border-b border-border p-2 bg-background/50">
+        <div className="editor-toolbar">
           <button
             type="button"
             onClick={() => wrapSelection('**', '**', postDict.boldPlaceholder || 'bold text')}
@@ -440,7 +450,7 @@ export function PostEditor({
         )}
 
         {/* Editor Area */}
-        <textarea 
+        <textarea aria-label={dict.post.writeContent}
           ref={textareaRef}
           value={content}
           onChange={(e) => setContent(e.target.value)}

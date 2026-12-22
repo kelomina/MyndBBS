@@ -1,14 +1,47 @@
 @import "tailwindcss";
+@import "./shell.css";
+@import "./community.css";
+@import "./surfaces.css";
 @config "../../tailwind.config.ts";
 
 @theme {
-  --color-background: #f9fafb;
-  --color-foreground: #111827;
+  --color-background: #ffffff;
+  --color-foreground: #202327;
   --color-card: #ffffff;
-  --color-muted: #6b7280;
-  --color-border: #e5e7eb;
-  --color-primary: #0ea5e9;
+  --color-muted: #687079;
+  --color-border: #e7e9eb;
+  --color-primary: #c64014;
   --color-primary-foreground: #ffffff;
+  --color-accent: #f2f4f6;
+  --color-input: #d9dde0;
+  --color-ring: #df5527;
+  --color-secondary: #eef0f2;
+  --color-destructive: #bc2b33;
+  --tracking-tight: 0;
+  --tracking-tighter: 0;
+  --color-destructive-foreground: #fff;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.5rem;
+}
+
+@theme inline {
+  --color-muted-foreground: var(--color-muted);
+  --color-card-foreground: var(--color-foreground);
+  --color-accent-foreground: var(--color-foreground);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-popover: var(--color-card);
+  --color-popover-foreground: var(--color-foreground);
+}
+
+:root {
+  --brand: #ff6333;
+  --brand-ink: #c64014;
+  --faint: #f6f7f8;
+  --brand-wash: #fff0e9;
+  --subtle: #565e67;
+  --pale: #9298a0;
+  --shell: 1160px;
 }
 
 /* Note: Tailwind 4 allows inline dark mode variants or custom CSS media queries.
@@ -16,17 +49,28 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 .dark {
-  --color-background: #0f172a;
-  --color-foreground: #f8fafc;
-  --color-card: #1e293b;
-  --color-muted: #94a3b8;
-  --color-border: #334155;
+  color-scheme: dark;
+  --color-background: #16191d;
+  --color-foreground: #f4f5f6;
+  --color-card: #1e2227;
+  --color-muted: #a8b0bb;
+  --color-border: #32373e;
+  --color-primary: #ff9065;
+  --color-primary-foreground: #2a140c;
+  --color-accent: #2b3037;
+  --color-input: #424952;
+  --color-secondary: #30353d;
+  --brand-wash: #3b271f;
+  --brand-ink: #ff9268;
+  --faint: #21252a;
+  --subtle: #c1c8d1;
+  --pale: #949eac;
 }
 
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -52,7 +96,7 @@ body {
   top: 20px;
   bottom: -16px;
   width: 2px;
-  background: hsl(220 13% 28%);
+  background: var(--color-input);
   border-radius: 1px;
 }
 
@@ -62,15 +106,6 @@ body {
   top: 20px;
   bottom: -16px;
   width: 1.5px;
-  background: hsl(220 13% 24%);
+  background: var(--color-border);
   border-radius: 1px;
-}
-
-.forbidden-pulse-fast {
-  animation-duration: 4s;
-}
-
-.forbidden-pulse-slow {
-  animation-duration: 6s;
-  animation-delay: 1s;
 }

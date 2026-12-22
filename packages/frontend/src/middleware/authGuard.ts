@@ -14,6 +14,9 @@ const ESSENTIAL_PUBLIC_PATHS = new Set([
   '/403',
   '/terms',
   '/privacy',
+  '/icon.svg',
+  '/coast.webp',
+  '/coast-night.webp',
 ]);
 
 function isEssentialPublicPath(pathname: string): boolean {

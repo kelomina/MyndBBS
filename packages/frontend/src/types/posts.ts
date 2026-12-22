@@ -41,6 +41,8 @@ export type CommentNode = PostComment & { children: CommentNode[] };
 export type EditablePost = { id: string; title: string; content: string; categoryId: string; tags?: string[] };
 
 export type PostListPost = {
+  status?: string;
+  tags?: string[];
   id: string;
   title: string;
   content: string;

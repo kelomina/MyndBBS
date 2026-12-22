@@ -9,10 +9,10 @@ export default async function ComposePage() {
   const dict = await getDictionary(locale);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-background">
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="writer-page">
+      <div className="writer-width">
         <ComposeForm dict={dict} />
       </div>
-    </div>
+    </main>
   );
 }

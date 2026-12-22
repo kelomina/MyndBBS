@@ -1,5 +1,7 @@
 'use client'
 
+import Image from 'next/image'
+
 type AvatarProps = {
   src?: string | null
   username: string
@@ -23,20 +25,25 @@ export function Avatar({ src, username, size = 40, className = '' }: AvatarProps
   if (src) {
     return (
       <div className={`rounded-full overflow-hidden shrink-0 ${sizeClass} ${className}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
-          alt={username}
-          className="h-full w-full object-cover"
-        />
+        {src.startsWith('/uploads/avatars/') ? (
+          <Image src={src} alt={username} width={size} height={size}
+            sizes={size + 'px'} className="h-full w-full object-cover" />
+        ) : (
+          // Keep remote URLs outside the server-side image optimizer.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt={username} width={size} height={size}
+            loading="lazy" decoding="async" className="h-full w-full object-cover" />
+        )}
       </div>
     )
   }
 
-  const initial = username.length > 0 ? username.charAt(0).toUpperCase() : 'U'
+  const initial = Array.from(username)[0]?.toUpperCase() || 'U'
+  const tone = Array.from(username).reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0) % 6
   return (
     <div
-      className={`rounded-full bg-primary text-primary-foreground flex items-center justify-center uppercase font-bold shrink-0 ${sizeClass} ${className}`}
+      data-tone={tone}
+      className={`member-initial rounded-full flex items-center justify-center uppercase font-bold shrink-0 ${sizeClass} ${className}`}
     >
       {initial}
     </div>

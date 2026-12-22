@@ -1,4 +1,6 @@
-import Link from 'next/link'
+import { Brand } from './Brand'
+import { MainNavigation } from './MainNavigation'
+import { Megaphone } from 'lucide-react'
 import { getPublicDictionary } from '../../i18n/public-dictionary'
 import { Locale } from '../../i18n/config'
 import { LanguageSwitcher } from '../LanguageSwitcher'
@@ -11,6 +13,7 @@ import { serverFetch } from '../../lib/bff/serverApi'
 interface PublicSiteSettings {
   siteName: string | null
   announcement: string | null
+  registrationDisabled?: boolean
 }
 
 async function getSiteSettings(): Promise<PublicSiteSettings> {
@@ -25,43 +28,36 @@ async function getSiteSettings(): Promise<PublicSiteSettings> {
 
 export async function Header({ locale }: { locale: Locale }) {
   const [dict, settings] = await Promise.all([getPublicDictionary(locale), getSiteSettings()])
-  const brand = settings.siteName || 'MyndBBS'
+  const brand = settings.siteName || 'KoloStudio BBS'
   const announcement = settings.announcement
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center">
-          <Link href="/" className="text-xl font-bold tracking-tight text-primary">
-            {brand}
-          </Link>
-        </div>
-
-        <div className="flex flex-1 items-center justify-center px-8">
+    <>
+      <a className="skip-link" href="#content">{dict.community.skip}</a>
+      <header className="site-header">
+        <div className="site-width top-bar">
+          <Brand name={brand} />
+          <MainNavigation locale={locale} />
           <SearchInput placeholder={dict.common.searchPlaceholder} />
-        </div>
-
-        <div className="flex items-center space-x-3">
-          <ThemeToggle />
-          <LanguageSwitcher currentLocale={locale} />
+          <div className="top-actions">
+            <ThemeToggle />
+            <LanguageSwitcher currentLocale={locale} />
+          </div>
           <UserNav
             title={dict.common.account}
-            newPostText={dict.common.newPost}
+            login={dict.community.signIn}
+            register={settings.registrationDisabled ? undefined : dict.community.signUp}
             messagesText={dict.messages.title}
             badgeAriaTemplate={dict.notifications.badgeAria}
             badgeTooltipTemplate={dict.notifications.badgeTooltip}
           />
         </div>
-      </div>
-
+      </header>
       {announcement && (
-        <div
-          role="status"
-          className="border-t border-border bg-primary/10 px-4 py-2 text-center text-sm text-foreground"
-        >
-          📢 {announcement}
+        <div className="site-announcement" role="status">
+          <Megaphone size={16} aria-hidden /> {announcement}
         </div>
       )}
-    </header>
+    </>
   )
 }

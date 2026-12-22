@@ -12,12 +12,14 @@ import { BadgeChip } from "../../../components/BadgeChip";
 import type { ProfileBadge } from "../../../types/badges";
 import { getCategoryTranslation } from '../../../lib/utils';
 import { MarkdownContent } from '../../../components/MarkdownContent';
+import { ChevronRight } from 'lucide-react'
+import { boardTheme, postDate, postExcerpt } from '../../../lib/community'
 import { serverFetch } from '../../../lib/bff/serverApi';
 import { getSsrRateLimitInfo } from '../../../lib/rate-limit/ssr-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://kolobbs.kolostudio.fun';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://bbs.kolostu.top';
 
 interface PostMeta {
   title: string;
@@ -37,8 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
   if (!post) return {};
 
-  const description =
-    post.content.replace(/[#*`>\[\]!]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160) || undefined;
+  const description = postExcerpt(post.content).slice(0, 160) || undefined
 
   return {
     title: post.title,
@@ -83,9 +84,9 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
 
   if (rateLimited) {
     return (
-      <main className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8">
+      <main className="site-width community-grid inner-grid">
         <Sidebar dict={dict} />
-        <div className="flex-1 py-6 md:pl-8">
+        <div className="reading-column">
           <div className="mx-auto max-w-3xl">
             <PostDetailRateLimitIsland postId={id} initialRetryAfterSec={rateLimited.retryAfterSec} dict={dict} />
           </div>
@@ -96,26 +97,36 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
 
   if (!post) {
     return (
-      <main className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8">
+      <main className="site-width community-grid inner-grid">
         <Sidebar dict={dict} />
-        <div className="flex-1 py-6 md:pl-8 text-center text-muted">
-          Failed to load post.
+        <div className="reading-column text-center text-muted">
+          {dict.community.unavailable}
         </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8">
+    <main className="site-width community-grid inner-grid">
       <Sidebar dict={dict} />
       
-      <div className="flex-1 py-6 md:pl-8">
-        <div className="mx-auto max-w-3xl">
-          {/* Post Content */}
-          <article className="rounded-xl bg-card p-6 shadow-sm border border-border/50 mb-6">
+      <div className="reading-column">
+        <div className="reading-width">
+          <nav className="breadcrumbs" aria-label={dict.community.navigation}>
+            <Link href="/">{dict.community.forum}</Link>
+            {post.category?.name && <>
+              <ChevronRight size={14} />
+              <Link href={`/c/${encodeURIComponent(post.category.name)}`}
+                className="board-label" data-board={boardTheme(post.category.name)}>
+                {getCategoryTranslation(post.category.name, dict)}
+              </Link>
+            </>}
+          </nav>
+          <article className="reading-article">
+            <h1>{post.title}</h1>
             <div className="mb-6 flex items-center justify-between text-sm text-muted">
               <div className="flex items-center space-x-3">
-                <Link href={`/u/${post.author?.username}`} className="flex items-center space-x-3 hover:opacity-80 transition-opacity">
+                <Link href={post.author?.username ? `/u/${encodeURIComponent(post.author.username)}` : '/'} className="flex items-center space-x-3 hover:opacity-80 transition-opacity">
                   <Avatar src={post.author?.avatarUrl} username={post.author?.username || '?'} size={40} />
                   <div>
                     <div className="font-medium text-foreground">{post.author?.username || 'Unknown'}</div>
@@ -127,30 +138,26 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
                       </div>
                     )}
                     <div className="text-xs">
-                      {new Date(post.createdAt).toLocaleString()}
+                      {postDate(post.createdAt, locale)}
                       {post.updatedAt && new Date(post.updatedAt).getTime() - new Date(post.createdAt).getTime() > 1000 && (
-                        <span className="ml-2 text-muted-foreground italic">({dict.post?.edited || 'Edited'}: {new Date(post.updatedAt).toLocaleString()})</span>
+                        <span className="ml-2 text-muted-foreground italic">({dict.post?.edited || 'Edited'}: {postDate(post.updatedAt, locale)})</span>
                       )}
                     </div>
                   </div>
                 </Link>
               </div>
-              <span className="rounded-full bg-background px-3 py-1 font-medium border border-border">
-                {getCategoryTranslation(post.category?.name, dict)}
-              </span>
+              <Link href="#comments" className="reply-anchor">{dict.community.replies} {post._count?.comments || 0}</Link>
             </div>
             
             {post.status === 'FEATURED' && (
               <div className="mb-4">
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-                  ⭐ {dict.post?.featured || 'Featured'}
+                  {dict.post?.featured || 'Featured'}
                 </span>
               </div>
             )}
 
-            <h1 className="mb-4 text-3xl font-bold text-foreground">
-              {post.title}
-            </h1>
+
 
             {Array.isArray(post.tags) && post.tags.length > 0 && (
               <div className="mb-6 flex flex-wrap gap-2">
@@ -166,7 +173,7 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
               </div>
             )}
             
-            <div className="prose dark:prose-invert max-w-none text-foreground">
+            <div className="article-body prose dark:prose-invert max-w-none text-foreground">
               <MarkdownContent content={post.content?.replace(/\\n/g, '\n') || ''} />
             </div>
             
@@ -178,8 +185,9 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
             />
           </article>
 
-          {/* Comments Section */}
-          <CommentsSection postId={post.id} dict={dict} initialCount={post._count?.comments || 0} />
+          <section id="comments" aria-label={dict.community.comments}>
+            <CommentsSection postId={post.id} dict={dict} initialCount={post._count?.comments || 0} />
+          </section>
           
         </div>
       </div>

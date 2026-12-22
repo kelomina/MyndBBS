@@ -128,20 +128,18 @@ export function CommentItem({
 
   if (isDeleted) {
     return (
-      <div id={`comment-${comment.id}`} className="rounded-xl bg-muted/30 p-5 shadow-sm border border-border/50 opacity-70">
-        <div className="flex flex-col py-2 text-muted">
-          <p className="text-sm font-medium">{dict.profile?.commentDeleted || 'This comment has been deleted.'}</p>
-        </div>
+      <div id={`comment-${comment.id}`} className="comment-entry text-sm text-muted">
+        {dict.profile?.commentDeleted || 'This comment has been deleted.'}
       </div>
     );
   }
 
   return (
-    <div id={`comment-${comment.id}`} className="rounded-xl bg-card p-5 shadow-sm border border-border/50">
+    <div id={`comment-${comment.id}`} className="comment-entry">
       <div className="flex space-x-3">
         <Avatar src={comment.author?.avatarUrl} username={comment.author?.username || '?'} size={32} />
         <div className="flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
             {comment.author?.username ? (
               <UserHoverCard username={comment.author.username}>
                 <Link
@@ -209,7 +207,7 @@ export function CommentItem({
             </p>
           )}
 
-          <div className="mt-3 flex items-center space-x-4 text-xs text-muted font-medium">
+          <div className="comment-actions flex flex-wrap items-center text-xs text-muted font-medium">
             <button 
               onClick={handleUpvote}
               disabled={loadingUpvote}
@@ -226,15 +224,19 @@ export function CommentItem({
             <button 
               onClick={handleBookmark}
               disabled={loadingBookmark}
+              title={dict.profile?.bookmarks || 'Bookmark'}
               className={`flex items-center gap-1 transition-colors hover:text-primary ${hasBookmarked ? 'text-primary fill-primary' : ''}`}
             >
-              <Bookmark className="h-4 w-4" /> {dict.profile?.bookmarks || 'Bookmark'}
+              <Bookmark className="h-4 w-4" />
+              <span className="comment-action-label">{dict.profile?.bookmarks || 'Bookmark'}</span>
             </button>
             <button 
               onClick={handleShare}
+              title={dict.post?.share || 'Share'}
               className="flex items-center gap-1 transition-colors hover:text-foreground"
             >
-              <Share className="h-4 w-4" /> {dict.post?.share || 'Share'}
+              <Share className="h-4 w-4" />
+              <span className="comment-action-label">{dict.post?.share || 'Share'}</span>
             </button>
              {canDelete && (
                <>
@@ -260,7 +262,8 @@ export function CommentItem({
                 className="flex items-center gap-1 transition-colors hover:text-red-500"
                 title={dict.report?.commentTitle || 'Report this comment'}
               >
-                <Flag className="h-4 w-4" /> {dict.report?.action || 'Report'}
+                <Flag className="h-4 w-4" />
+                <span className="comment-action-label">{dict.report?.action || 'Report'}</span>
               </button>
             )}
            </div>

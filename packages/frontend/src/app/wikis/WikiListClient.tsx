@@ -81,9 +81,10 @@ export function WikiListClient({ dict }: WikiListClientProps) {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-8">
+      <div className="wiki-header">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">{dict.wiki.title}</h1>
+          <h1 className="text-3xl font-bold text-foreground">{dict.community.wiki}</h1>
+          <p className="mt-2 text-sm text-muted">{dict.community.wikiIntro}</p>
           {creationLimit && (
             <p className="text-sm text-muted mt-1">
               {dict.wiki.wikiLimitInfo.replace('{current}', String(creationLimit.currentCount)).replace('{max}', String(creationLimit.maxCount))}
@@ -110,7 +111,7 @@ export function WikiListClient({ dict }: WikiListClientProps) {
           <Loader2 className="h-8 w-8 animate-spin text-muted" />
         </div>
       ) : wikis.length === 0 ? (
-        <div className="text-center py-12">
+        <div className="quiet-state">
           <BookOpen className="h-16 w-16 mx-auto mb-4 text-muted opacity-50" />
           <p className="text-muted">{dict.wiki.noWikisFound}</p>
         </div>
@@ -120,7 +121,7 @@ export function WikiListClient({ dict }: WikiListClientProps) {
             <Link
               key={wiki.id}
               href={`/wikis/${wiki.id}`}
-              className="group rounded-xl bg-card p-5 shadow-sm transition-all hover:shadow-md border border-border/50"
+              className="group directory-item"
             >
               <div className="flex items-start justify-between mb-3">
                 <h3 className="text-lg font-semibold text-foreground group-hover:text-primary transition-colors">

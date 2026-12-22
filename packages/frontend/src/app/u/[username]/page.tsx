@@ -36,14 +36,14 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   const joinDate = new Date(user.createdAt).toLocaleDateString(locale === 'zh' ? 'zh-CN' : 'en-US', { month: 'long', year: 'numeric' });
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-background">
-      <div className="h-48 w-full bg-gradient-to-r from-primary/40 to-blue-500/40"></div>
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <div className="relative -mt-16 sm:-mt-24 mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-          <div className="flex flex-col sm:flex-row sm:items-end gap-6">
+    <main className="profile-page">
+      <div className="profile-cover" aria-hidden></div>
+      <div className="profile-width">
+        <div className="profile-header relative -mt-10 mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
             <Avatar src={user.avatarUrl} username={user.username} size={128} className="border-4 border-background shadow-sm" />
             <div className="pb-2">
-              <h1 className="text-3xl font-bold text-foreground">{user.username}</h1>
+              <h1 className="text-2xl font-bold text-foreground">{user.username}</h1>
               {typeof user.bio === 'string' && user.bio.trim() !== '' && (
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">{user.bio}</p>
               )}
@@ -56,7 +56,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
 
         <div className="flex flex-col md:flex-row gap-8">
           <div className="w-full md:w-1/3 space-y-6">
-            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
+            <div className="profile-details space-y-4">
               <div className="space-y-2 text-sm text-muted">
                 <div className="flex items-center gap-2"><Calendar className="h-4 w-4" /> {dict.profile.joined} {joinDate}</div>
               </div>
@@ -76,11 +76,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
             </div>
           </div>
 
-          <div className="w-full md:w-2/3">
+          <div className="min-w-0 w-full md:w-2/3 profile-posts">
             <ProfileTabs user={user} dict={dict} locale={locale} />
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

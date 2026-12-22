@@ -23,7 +23,7 @@ const AUTH_LABELS: Record<string, string> = {
 
 export default function ApiDocsPage() {
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <main className="api-reference">
       <h1 className="text-3xl font-bold text-foreground">MyndBBS REST API</h1>
       <p className="mt-2 text-sm text-muted">
         Public read endpoints require no authentication. Write endpoints use the

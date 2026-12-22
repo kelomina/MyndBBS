@@ -28,10 +28,10 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-background">
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="writer-page">
+      <div className="writer-width">
         <EditPostForm dict={dict} initialPost={post} />
       </div>
-    </div>
+    </main>
   );
 }

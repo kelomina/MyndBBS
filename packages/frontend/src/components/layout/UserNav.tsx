@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { User, Loader2, PenSquare, Mail } from 'lucide-react';
+import { Loader2, Mail } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { fetchWithAuth } from '../../lib/api/fetcher';
 import { useWebSocket } from '../../lib/hooks/useWebSocket';
@@ -23,13 +23,15 @@ function formatTemplate(template: string, vars: Record<string, string | number>)
  */
 export function UserNav({
   title,
-  newPostText,
+  login,
+  register,
   messagesText,
   badgeAriaTemplate,
   badgeTooltipTemplate,
 }: {
   title: string;
-  newPostText?: string;
+  login: string;
+  register?: string;
   messagesText?: string;
   badgeAriaTemplate?: string;
   badgeTooltipTemplate?: string;
@@ -84,6 +86,7 @@ export function UserNav({
   });
 
   useEffect(() => {
+    if (!user) return
     fetchUnreadCount()
     const interval = connected ? null : setInterval(fetchUnreadCount, 30000)
     const handleDmUpdate = () => fetchDmOnly();
@@ -100,7 +103,7 @@ export function UserNav({
       window.removeEventListener('notifications-read', handleNotifyUpdate);
       window.removeEventListener('notifications-received', handleNotifyUpdate);
     };
-  }, [connected, fetchUnreadCount, fetchDmOnly, fetchNotifyOnly]);
+  }, [user, connected, fetchUnreadCount, fetchDmOnly, fetchNotifyOnly]);
 
   useEffect(() => {
     fetchWithAuth('/api/v1/user/profile')
@@ -113,7 +116,6 @@ export function UserNav({
 
       .then(data => {
         setUser(data.user);
-        fetchUnreadCount();
       })
       .catch(() => {
         setUser(null);
@@ -121,7 +123,7 @@ export function UserNav({
       .finally(() => {
         setLoading(false);
       });
-  }, [fetchUnreadCount]);
+  }, []);
 
   useEffect(() => {
     const handleProfileUpdated = (event: Event) => {
@@ -134,7 +136,7 @@ export function UserNav({
 
   if (loading) {
     return (
-      <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted">
+      <div className="icon-tool">
         <Loader2 className="h-5 w-5 animate-spin" />
       </div>
     );
@@ -153,19 +155,10 @@ export function UserNav({
     });
     void messagesText;
     return (
-      <>
-        {newPostText && (
-          <Link
-            href="/compose"
-            className="hidden sm:flex items-center justify-center rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <PenSquare className="mr-2 h-4 w-4" />
-            {newPostText}
-          </Link>
-        )}
+      <div className="account-tools">
         <Link
           href="/messages"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted transition-colors hover:bg-background hover:text-foreground"
+          className="relative icon-tool message-link"
           title={tooltip}
           aria-label={ariaLabel}
         >
@@ -177,24 +170,20 @@ export function UserNav({
           )}
         </Link>
         <Link
-          href={`/u/${user.username}`}
+          href={`/u/${encodeURIComponent(user.username)}`}
           className="transition-transform hover:scale-105"
           title={title}
         >
-          <Avatar src={user.avatarUrl} username={user.username} size={36} className="border-2 border-primary" />
+          <Avatar src={user.avatarUrl} username={user.username} size={36} />
         </Link>
-      </>
+      </div>
     );
   }
 
   return (
-    <Link
-      href="/login"
-      className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted transition-colors hover:bg-background hover:text-foreground"
-      title={title}
-    >
-      <User className="h-5 w-5" />
-      <span className="sr-only">{title}</span>
-    </Link>
+    <div className="account-tools">
+      <Link href="/login" className="nav-login">{login}</Link>
+      {register && <Link href="/register" className="nav-register">{register}</Link>}
+    </div>
   );
 }

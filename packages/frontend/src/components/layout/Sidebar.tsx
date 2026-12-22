@@ -1,66 +1,68 @@
-"use client";
+import Link from 'next/link'
+import { CodeXml, Megaphone, Rocket, Sprout, FlaskConical, Hash, ChevronRight, ArrowUpRight, LayoutGrid } from 'lucide-react'
+import type { Dictionary } from '../../types'
+import { getCategoryTranslation } from '../../lib/utils'
+import { boardTheme } from '../../lib/community'
+import { serverFetch } from '../../lib/bff/serverApi'
 
-import Link from 'next/link';
-import { Home, TrendingUp, Clock, Hash, BookOpen } from 'lucide-react';
-import { useCategories } from '../../lib/hooks';
-import type { Dictionary } from '../../types';
+const boardIcons = {
+  tech: CodeXml, news: Megaphone, release: Rocket, welcome: Sprout, lab: FlaskConical, general: Hash,
+}
 
-export function Sidebar({ dict }: { dict: Dictionary }) {
-  const MAIN_NAV = [
-    { name: dict.nav.home, href: '/', icon: Home },
-    { name: dict.nav.popular, href: '/popular', icon: TrendingUp },
-    { name: dict.nav.recent, href: '/recent', icon: Clock },
-    { name: dict.nav.wikis, href: '/wikis', icon: BookOpen },
-    { name: dict.common.journals, href: '/journals', icon: BookOpen },
-  ];
+async function loadList(path: string) {
+  try {
+    const response = await serverFetch(path)
+    if (response.ok) return await response.json()
+  } catch {
+    // These links are supplementary. Keep the post and its retry state available.
+  }
+}
 
-  const { categories, loading } = useCategories();
-
+export async function Sidebar({ dict, current }: { dict: Dictionary; current?: string }) {
+  const copy = dict.community
+  const [boards, topics] = await Promise.all([loadList('/api/categories'), loadList('/api/tags')])
+  const categories: { id: string; name: string }[] = Array.isArray(boards) ? boards : []
+  const tags: { name: string; postCount: number }[] = Array.isArray(topics?.tags) ? topics.tags : []
+  const top = tags.slice().sort((a, b) => b.postCount - a.postCount).slice(0, 9)
   return (
-    <aside className="hidden w-64 shrink-0 md:block">
-      <div className="sticky top-20 flex flex-col gap-8 py-6 pr-6">
-        
-        <nav className="flex flex-col gap-1">
-          {MAIN_NAV.map((item) => {
-            const Icon = item.icon;
+    <aside className="community-rail">
+      <section className="board-directory">
+        <h2>{copy.sections}</h2>
+        <nav className="board-links" aria-label={copy.sections}>
+          <Link href="/" className="board-home"><LayoutGrid size={16} />{copy.all}</Link>
+          {categories.map(({ id, name }) => {
+            const theme = boardTheme(name)
+            const Icon = boardIcons[theme]
             return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white hover:shadow-sm"
-              >
-                <Icon className="h-4 w-4 text-muted" />
-                {item.name}
+              <Link key={id} href={`/c/${encodeURIComponent(name)}`}
+                aria-current={current === name ? 'page' : undefined} data-board={theme}>
+                <span className="board-icon"><Icon size={17} /></span>
+                <span>{getCategoryTranslation(name, dict)}</span>
+                <ChevronRight className="board-chevron" size={15} />
               </Link>
-            );
+            )
           })}
+          {!categories.length && <span className="text-sm text-muted">{boards ? copy.noCategory : copy.unavailable}</span>}
         </nav>
-
-        <div>
-          <h3 className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted">
-            {dict.common.categories}
-          </h3>
-          <nav className="flex flex-col gap-1">
-            {loading ? (
-              <div className="px-3 py-2 text-sm text-muted">{dict.common.loading}</div>
-            ) : categories.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-muted">{dict.category.noCategories || 'No categories available.'}</div>
-            ) : (
-              categories.map((category) => (
-                <Link
-                  key={category.id}
-                  href={`/c/${encodeURIComponent(category.name)}`}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-white hover:text-foreground hover:shadow-sm"
-                >
-                  <Hash className="h-4 w-4 opacity-50" />
-                  {dict.common[`category${category.name.charAt(0).toUpperCase() + category.name.slice(1)}` as keyof typeof dict.common] || category.name}
-                </Link>
-              ))
-            )}
-          </nav>
-        </div>
-        
-      </div>
+      </section>
+      {!!top.length && (
+        <section className="rail-tags">
+          <h2><Link href="/tags">{copy.topics} <ArrowUpRight size={16} /></Link></h2>
+          <div>
+            {top.map(({ name }) => (
+              <Link key={name} href={`/tags/${encodeURIComponent(name)}`}><Hash size={13} />{name}</Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <footer className="rail-footer">
+        <nav>
+          <Link href="/terms">{dict.consent.terms}</Link>
+          <Link href="/privacy">{dict.consent.privacy}</Link>
+          <Link href="/api-docs">API</Link>
+        </nav>
+        <p>{copy.footer}</p>
+      </footer>
     </aside>
-  );
+  )
 }

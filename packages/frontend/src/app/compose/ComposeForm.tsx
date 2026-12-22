@@ -196,14 +196,15 @@ export function ComposeForm({ dict }: { dict: Dictionary }) {
           </button>
         </div>
       )}
-      <div className="mb-8 flex items-center justify-between">
-        <button onClick={() => router.back()} className="flex items-center text-sm font-medium text-muted hover:text-foreground transition-colors">
-          &larr; {dict.post.backToHome}
+      <div className="writer-head">
+        <button onClick={() => router.push('/')} className="flex items-center text-sm font-medium text-muted hover:text-foreground transition-colors">
+          &larr; {dict.community.back}
         </button>
+        <h1>{dict.community.create}</h1>
         <button
           onClick={handlePrePublish}
           disabled={loading}
-          className="rounded-full bg-primary px-6 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+          className="compose-link disabled:opacity-50"
         >
           {loading ? '...' : dict.post.publish}
         </button>
