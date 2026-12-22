@@ -1,9 +1,11 @@
 import path from 'path';
 import fs from 'fs/promises';
 import { randomUUID } from 'crypto';
+import { configuredStorage } from './ObjectStorage';
 import { IStoragePort } from '../../../domain/system/ports/IStoragePort';
 
 export class LocalFileStorageAdapter implements IStoragePort {
+  constructor(private readonly remote = configuredStorage()) {}
   private getUploadRootDir(): string {
     const configured = process.env.UPLOAD_DIR;
     if (configured && configured.trim()) {
@@ -26,6 +28,10 @@ export class LocalFileStorageAdapter implements IStoragePort {
       throw new Error('ERR_INVALID_FILENAME');
     }
 
+    if (this.remote) {
+      await this.remote.put('uploads/messages/' + safeName, content);
+      return '/uploads/messages/' + safeName;
+    }
     const messagesDir = this.getMessagesDir();
     await fs.mkdir(messagesDir, { recursive: true });
 
@@ -41,10 +47,13 @@ export class LocalFileStorageAdapter implements IStoragePort {
       throw new Error('ERR_INVALID_FILE_EXTENSION');
     }
 
+    const filename = `${userId}-${randomUUID()}.${safeExt}`;
+    if (this.remote) {
+      await this.remote.put('uploads/avatars/' + filename, content);
+      return '/uploads/avatars/' + filename;
+    }
     const avatarsDir = this.getAvatarsDir();
     await fs.mkdir(avatarsDir, { recursive: true });
-
-    const filename = `${userId}-${randomUUID()}.${safeExt}`;
     const filePath = path.join(avatarsDir, filename);
     await fs.writeFile(filePath, content);
 
@@ -57,6 +66,7 @@ export class LocalFileStorageAdapter implements IStoragePort {
       throw new Error('ERR_INVALID_AVATAR_PATH');
     }
 
+    if (this.remote && await this.remote.remove(filePath.slice(1))) return;
     const relativePath = filePath.replace(/^\/uploads\//, '');
     const uploadRoot = path.resolve(this.getUploadRootDir());
     const fullPath = path.resolve(uploadRoot, relativePath);
@@ -80,10 +90,15 @@ export class LocalFileStorageAdapter implements IStoragePort {
       throw new Error('ERR_FILE_TYPE_NOT_ALLOWED');
     }
 
+    const filename = `${randomUUID()}.${safeExt}`;
+    if (this.remote) {
+      const key = `uploads/posts/${userId}/${filename}`;
+      await this.remote.put(key, content);
+      return '/' + key;
+    }
     const postsDir = path.join(this.getUploadRootDir(), 'posts', userId);
     await fs.mkdir(postsDir, { recursive: true });
 
-    const filename = `${randomUUID()}.${safeExt}`;
     await fs.writeFile(path.join(postsDir, filename), content);
 
     return `/uploads/posts/${userId}/${filename}`;
@@ -96,6 +111,7 @@ export class LocalFileStorageAdapter implements IStoragePort {
     if (!postImagePattern.test(filePath)) {
       throw new Error('ERR_INVALID_PATH');
     }
+    if (this.remote && await this.remote.remove(filePath.slice(1))) return;
 
     const relativePath = filePath.replace(/^\/uploads\//, '');
     const uploadRoot = path.resolve(this.getUploadRootDir());

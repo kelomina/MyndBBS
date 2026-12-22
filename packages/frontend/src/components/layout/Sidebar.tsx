@@ -18,9 +18,17 @@ async function loadList(path: string) {
   }
 }
 
-export async function Sidebar({ dict, current }: { dict: Dictionary; current?: string }) {
+export function loadSidebar() {
+  return Promise.all([loadList('/api/categories'), loadList('/api/tags')])
+}
+
+export async function Sidebar({ dict, current, data }: {
+  dict: Dictionary
+  current?: string
+  data?: ReturnType<typeof loadSidebar>
+}) {
   const copy = dict.community
-  const [boards, topics] = await Promise.all([loadList('/api/categories'), loadList('/api/tags')])
+  const [boards, topics] = await (data ?? loadSidebar())
   const categories: { id: string; name: string }[] = Array.isArray(boards) ? boards : []
   const tags: { name: string; postCount: number }[] = Array.isArray(topics?.tags) ? topics.tags : []
   const top = tags.slice().sort((a, b) => b.postCount - a.postCount).slice(0, 9)
@@ -29,12 +37,12 @@ export async function Sidebar({ dict, current }: { dict: Dictionary; current?: s
       <section className="board-directory">
         <h2>{copy.sections}</h2>
         <nav className="board-links" aria-label={copy.sections}>
-          <Link href="/" className="board-home"><LayoutGrid size={16} />{copy.all}</Link>
+          <Link prefetch={false} href="/" className="board-home"><LayoutGrid size={16} />{copy.all}</Link>
           {categories.map(({ id, name }) => {
             const theme = boardTheme(name)
             const Icon = boardIcons[theme]
             return (
-              <Link key={id} href={`/c/${encodeURIComponent(name)}`}
+              <Link prefetch={false} key={id} href={`/c/${encodeURIComponent(name)}`}
                 aria-current={current === name ? 'page' : undefined} data-board={theme}>
                 <span className="board-icon"><Icon size={17} /></span>
                 <span>{getCategoryTranslation(name, dict)}</span>
@@ -47,19 +55,19 @@ export async function Sidebar({ dict, current }: { dict: Dictionary; current?: s
       </section>
       {!!top.length && (
         <section className="rail-tags">
-          <h2><Link href="/tags">{copy.topics} <ArrowUpRight size={16} /></Link></h2>
+          <h2><Link prefetch={false} href="/tags">{copy.topics} <ArrowUpRight size={16} /></Link></h2>
           <div>
             {top.map(({ name }) => (
-              <Link key={name} href={`/tags/${encodeURIComponent(name)}`}><Hash size={13} />{name}</Link>
+              <Link prefetch={false} key={name} href={`/tags/${encodeURIComponent(name)}`}><Hash size={13} />{name}</Link>
             ))}
           </div>
         </section>
       )}
       <footer className="rail-footer">
         <nav>
-          <Link href="/terms">{dict.consent.terms}</Link>
-          <Link href="/privacy">{dict.consent.privacy}</Link>
-          <Link href="/api-docs">API</Link>
+          <Link prefetch={false} href="/terms">{dict.consent.terms}</Link>
+          <Link prefetch={false} href="/privacy">{dict.consent.privacy}</Link>
+          <Link prefetch={false} href="/api-docs">API</Link>
         </nav>
         <p>{copy.footer}</p>
       </footer>

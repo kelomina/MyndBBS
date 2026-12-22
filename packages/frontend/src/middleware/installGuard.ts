@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server';
 import type { MiddlewareContext, MiddlewareResult } from './types';
 
 export async function guardInstallStatus(request: NextRequest, ctx: MiddlewareContext): Promise<MiddlewareResult> {
-  if (ctx.pathname.startsWith('/api')) {
+  if (ctx.pathname.startsWith('/api') ||
+      ['/coast.webp', '/coast-night.webp', '/icon.svg'].includes(ctx.pathname)) {
     return null;
   }
 

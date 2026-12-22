@@ -36,7 +36,7 @@ export function PostList({ posts, emptyMessage, dict }: PostListProps) {
         return (
           <article key={post.id} className="topic-row">
             {author ? (
-              <Link className="topic-avatar" href={author} aria-label={name || copy.user}>
+              <Link prefetch={false} className="topic-avatar" href={author} aria-label={name || copy.user}>
                 <Avatar src={post.author?.avatarUrl} username={name || copy.user} size={40} />
               </Link>
             ) : (
@@ -45,21 +45,21 @@ export function PostList({ posts, emptyMessage, dict }: PostListProps) {
             <div className="topic-copy">
               <h2>
                 {post.status === 'FEATURED' && <BadgeCheck className="featured" size={18} aria-label={copy.featured} />}
-                <Link className="topic-title" href={path}>{postTitle(post)}</Link>
+                <Link prefetch={false} className="topic-title" href={path}>{postTitle(post)}</Link>
               </h2>
               {preview && <p className="topic-excerpt">{preview}</p>}
               <div className="topic-meta">
                 {category && (
-                  <Link className="board-label" data-board={boardTheme(category)}
+                  <Link prefetch={false} className="board-label" data-board={boardTheme(category)}
                     href={`/c/${encodeURIComponent(category)}`}>{board}</Link>
                 )}
-                {author ? <Link href={author} className="topic-author">{name}</Link> : copy.user}
+                {author ? <Link prefetch={false} href={author} className="topic-author">{name}</Link> : copy.user}
                 <time dateTime={post.createdAt}>{postDate(post.createdAt, copy.language === 'zh' ? 'zh' : 'en')}</time>
               </div>
             </div>
             <div className="topic-counts">
               <span title={copy.likes} aria-label={`${copy.likes} ${votes}`}><ThumbsUp size={15} />{votes}</span>
-              <Link href={path + '#comments'} title={copy.replies} aria-label={`${copy.replies} ${comments}`}>
+              <Link prefetch={false} href={path + '#comments'} title={copy.replies} aria-label={`${copy.replies} ${comments}`}>
                 <MessageCircle size={16} />{comments}
               </Link>
             </div>

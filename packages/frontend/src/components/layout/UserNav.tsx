@@ -156,7 +156,7 @@ export function UserNav({
     void messagesText;
     return (
       <div className="account-tools">
-        <Link
+        <Link prefetch={false}
           href="/messages"
           className="relative icon-tool message-link"
           title={tooltip}
@@ -169,7 +169,7 @@ export function UserNav({
             </span>
           )}
         </Link>
-        <Link
+        <Link prefetch={false}
           href={`/u/${encodeURIComponent(user.username)}`}
           className="transition-transform hover:scale-105"
           title={title}
@@ -182,8 +182,8 @@ export function UserNav({
 
   return (
     <div className="account-tools">
-      <Link href="/login" className="nav-login">{login}</Link>
-      {register && <Link href="/register" className="nav-register">{register}</Link>}
+      <Link prefetch={false} href="/login" className="nav-login">{login}</Link>
+      {register && <Link prefetch={false} href="/register" className="nav-register">{register}</Link>}
     </div>
   );
 }

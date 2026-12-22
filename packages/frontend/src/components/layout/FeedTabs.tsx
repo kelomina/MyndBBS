@@ -16,13 +16,13 @@ export function FeedTabs({ active, children }: {
     <div className="discussion" data-compact={compact}>
       <div className="feed-tools">
         <nav aria-label={copy.explore} className="feed-tabs">
-          <Link href="/" aria-current={active === 'general' ? 'page' : undefined}>
+          <Link prefetch={false} href="/" aria-current={active === 'general' ? 'page' : undefined}>
             {copy.discussions}
           </Link>
-          <Link href="/recent" aria-current={active === 'recent' ? 'page' : undefined}>
+          <Link prefetch={false} href="/recent" aria-current={active === 'recent' ? 'page' : undefined}>
             <Clock3 size={17} />{copy.newest}
           </Link>
-          <Link href="/popular" aria-current={active === 'popular' ? 'page' : undefined}>
+          <Link prefetch={false} href="/popular" aria-current={active === 'popular' ? 'page' : undefined}>
             <Flame size={17} />{copy.hot}
           </Link>
         </nav>

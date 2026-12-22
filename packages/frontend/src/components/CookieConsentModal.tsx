@@ -128,7 +128,7 @@ export const CookieConsentModal = () => {
           </div>
 
           <div className="text-xs text-muted-foreground">
-            {dict.consent?.readMore || 'Read more about our'} <Link href="/terms" className="underline text-primary">{dict.consent?.terms || 'Terms'}</Link> {dict.consent?.and || 'and'} <Link href="/privacy" className="underline text-primary">{dict.consent?.privacy || 'Privacy Policy'}</Link>.
+            {dict.consent?.readMore || 'Read more about our'} <Link prefetch={false} href="/terms" className="underline text-primary">{dict.consent?.terms || 'Terms'}</Link> {dict.consent?.and || 'and'} <Link prefetch={false} href="/privacy" className="underline text-primary">{dict.consent?.privacy || 'Privacy Policy'}</Link>.
           </div>
         </div>
 

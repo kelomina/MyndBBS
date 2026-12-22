@@ -21,6 +21,9 @@ function withUnlockHeader(url: string, headers: Headers): void {
   if (token) headers.set(getUnlockHeaderName(), token);
 }
 
+// Only coalesce overlapping browser reads. Never cache a settled profile or share SSR requests.
+let pendingProfile: Promise<Response> | undefined;
+
 export async function fetchWithAuth(url: string, options?: RequestInit): Promise<Response> {
   const headers = new Headers({ 'X-Requested-With': 'XMLHttpRequest' });
   if (options?.headers) {
@@ -31,7 +34,15 @@ export async function fetchWithAuth(url: string, options?: RequestInit): Promise
   withUnlockHeader(url, headers);
   const { headers: _ignored, ...rest } = options ?? {};
   void _ignored;
-  return fetch(buildFullUrl(url), { ...rest, headers, credentials: 'include' });
+  const request = () => fetch(buildFullUrl(url), { ...rest, headers, credentials: 'include' });
+  if (typeof window === 'undefined' || url !== '/api/v1/user/profile' || options !== undefined) {
+    return request();
+  }
+  if (!pendingProfile) {
+    pendingProfile = request().finally(() => { pendingProfile = undefined; });
+    return pendingProfile;
+  }
+  return (await pendingProfile).clone();
 }
 
 export const fetcher = async (url: string, options?: RequestInit) => {

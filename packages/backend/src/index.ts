@@ -21,6 +21,9 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { serveStoredUpload } from './middleware/serveStoredUpload';
+import { configuredStorage } from './infrastructure/services/system/ObjectStorage';
+import { requireAuthHidden } from './middleware/auth';
 import fs from 'fs';
 import { i18next, i18nextMiddleware } from './i18n';
 import { i18nErrorTranslationMiddleware } from './middleware/i18nErrorTranslation';
@@ -245,7 +248,11 @@ const publicRoutes = require('./routes/public').default;
     res.status(404).json({ error: 'ERR_NOT_FOUND' });
   });
 
-  // Serve static files from uploads directory safely
+  const storage = configuredStorage();
+  if (storage) {
+    app.use('/uploads/messages', requireAuthHidden);
+    app.use('/uploads', serveStoredUpload(storage));
+  }
   app.use('/uploads', (req, res, next) => {
     const requestedPath = req.path;
     if (requestedPath === '/' || requestedPath === '') {
@@ -258,14 +265,14 @@ const publicRoutes = require('./routes/public').default;
 
     if (requestedPath.startsWith('/avatars/') || isInlineMessageImage || isInlinePostImage) {
       res.setHeader('Content-Disposition', 'inline');
-      res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+      if (!res.hasHeader('Cache-Control')) res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     } else {
       res.setHeader('Content-Disposition', 'attachment');
     }
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'");
     next();
-  }, express.static(path.join(process.cwd(), 'uploads'), {
+  }, express.static(path.resolve(process.env.UPLOAD_DIR?.trim() || 'uploads'), {
     dotfiles: 'ignore',
     index: false,
   }));

@@ -27,7 +27,7 @@ export function MainNavigation({ locale }: { locale: Locale }) {
           ? /^\/(?:$|popular$|recent$|c\/|p\/|compose$|search$)/.test(pathname)
           : pathname === href || pathname.startsWith(href + '/')
         return (
-          <Link key={href} aria-current={active ? 'page' : undefined} href={href}
+          <Link prefetch={false} key={href} aria-current={active ? 'page' : undefined} href={href}
             onClick={() => dialog.current?.close()}>
             {label}
           </Link>
@@ -56,10 +56,10 @@ export function MainNavigation({ locale }: { locale: Locale }) {
           </div>
           {navigation}
           <div className="sheet-links">
-            <Link href="/compose"><Plus size={17} />{copy.compose}</Link>
-            <Link href="/messages"><Mail size={17} />{dict.messages.title}</Link>
-            <Link href="/friends"><Users size={17} />{copy.friends}</Link>
-            <Link href="/u/settings"><Settings size={17} />{copy.settings}</Link>
+            <Link prefetch={false} href="/compose"><Plus size={17} />{copy.compose}</Link>
+            <Link prefetch={false} href="/messages"><Mail size={17} />{dict.messages.title}</Link>
+            <Link prefetch={false} href="/friends"><Users size={17} />{copy.friends}</Link>
+            <Link prefetch={false} href="/u/settings"><Settings size={17} />{copy.settings}</Link>
           </div>
           <div className="sheet-tools">
             <ThemeToggle />

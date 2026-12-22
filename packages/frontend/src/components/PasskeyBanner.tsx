@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, X } from 'lucide-react';
 import { useTranslation } from './TranslationProvider';
-import { fetcher } from '../lib/api/fetcher';
+import { fetchWithAuth } from '../lib/api/fetcher';
 import { usePathname } from 'next/navigation';
 
 export function PasskeyBanner() {
@@ -22,7 +22,8 @@ export function PasskeyBanner() {
     if (excluded) return;
     let cancelled = false;
 
-    fetcher('/api/v1/user/profile')
+    fetchWithAuth('/api/v1/user/profile')
+      .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (cancelled) return;
         if (data?.user) {

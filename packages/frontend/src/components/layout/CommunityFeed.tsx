@@ -1,13 +1,12 @@
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { Plus, RefreshCw } from 'lucide-react'
-import { Sidebar } from './Sidebar'
+import { Sidebar, loadSidebar } from './Sidebar'
 import { FeedTabs } from './FeedTabs'
 import { Locale, defaultLocale } from '../../i18n/config'
 import { getPublicDictionary } from '../../i18n/public-dictionary'
 import { PostList } from '../PostList'
 import { PostListRateLimitIsland } from '../PostListRateLimitIsland'
-import { AutoRefresh } from '../AutoRefresh'
 import { getCategoryTranslation, getPostListEmptyMessage, type PostListEmptyKind } from '../../lib/utils'
 import { serverFetch } from '../../lib/bff/serverApi'
 import { getSsrRateLimitInfo } from '../../lib/rate-limit/ssr-rate-limit'
@@ -26,6 +25,7 @@ export async function CommunityFeed({ kind, category }: FeedProps) {
   const filters = { general: '', popular: '?sortBy=popular', recent: '?sortBy=latest',
     category: `?category=${encodeURIComponent(category ?? '')}` }
   const bffUrl = '/api/posts' + filters[kind]
+  const sidebar = loadSidebar()
   const emptyMessage = getPostListEmptyMessage(kind, dict)
   let posts: PostListPost[] | null = null
   let rateLimited: { retryAfterSec: number } | null = null
@@ -43,18 +43,17 @@ export async function CommunityFeed({ kind, category }: FeedProps) {
 
   return (
     <main>
-      <AutoRefresh paused={!!rateLimited || !posts} />
       <div className={category ? 'board-banner' : 'community-banner'}>
         <div className="site-width banner-inner">
           <div>
             <h1>{category ? getCategoryTranslation(category, dict) : copy.hero}</h1>
             {!category && <p>{copy.intro}</p>}
           </div>
-          <Link href="/compose" className="compose-link"><Plus size={18} />{copy.compose}</Link>
+          <Link prefetch={false} href="/compose" className="compose-link"><Plus size={18} />{copy.compose}</Link>
         </div>
       </div>
       <div className="site-width community-grid">
-        <Sidebar dict={dict} current={category} />
+        <Sidebar data={sidebar} dict={dict} current={category} />
         <FeedTabs active={kind}>
           {rateLimited ? (
             <PostListRateLimitIsland initialRetryAfterSec={rateLimited.retryAfterSec}

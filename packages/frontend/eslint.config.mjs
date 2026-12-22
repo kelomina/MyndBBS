@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "tests/plugin-ui-smoke/artifacts/**",
+    "tests/human-verification-smoke/artifacts/**",
     "check-*.cjs",
     "check-*.js",
     "debug-*.cjs",
