@@ -72,6 +72,14 @@ try {
     update: { title: 'CAPTCHA E2E target', content: 'CAPTCHA E2E target post', authorId: admin.id, categoryId: category.id, status: 'PUBLISHED' },
     create: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', title: 'CAPTCHA E2E target', content: 'CAPTCHA E2E target post', authorId: admin.id, categoryId: category.id, status: 'PUBLISHED' },
   })
+  // The Next.js guard checks the SSR route before browser-side comment mocks run.
+  // Register only the seeded public post in this isolated test database.
+  const postPath = '/p/' + post.id
+  await prisma.routeWhitelist.upsert({
+    where: { path: postPath },
+    update: { isPrefix: false, minRole: null },
+    create: { path: postPath, isPrefix: false, minRole: null, description: 'E2E comment fixture' },
+  })
   await prisma.sitePolicy.upsert({
     where: { key: 'captcha_protection' },
     update: { value: { enabled: true, surfaces: { registration: true, post: true, comment: true, friendRequest: true } } },
