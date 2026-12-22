@@ -1,6 +1,6 @@
 import { IPrivateMessageRepository } from '../../domain/messaging/IPrivateMessageRepository';
 import { PrivateMessage, PrivateMessageProps } from '../../domain/messaging/PrivateMessage';
-import { prisma } from '../../db';
+import { prisma, prismaTxLocalStorage } from '../../db';
 
 /**
  * Callers: [MessagingApplicationService.constructor]
@@ -34,6 +34,17 @@ export class PrismaPrivateMessageRepository implements IPrivateMessageRepository
     const raw = await prisma.privateMessage.findUnique({ where: { id } });
     if (!raw) return null;
     return this.toDomain(raw);
+  }
+
+  public async findByIdForUpdate(id: string): Promise<PrivateMessage | null> {
+    if (!prismaTxLocalStorage.getStore()) {
+      throw new Error('Private message row lock requires a transaction');
+    }
+    const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "PrivateMessage" WHERE "id" = ${id}::uuid FOR UPDATE
+    `;
+    if (rows.length === 0) return null;
+    return this.findById(id);
   }
 
   public async findByIds(ids: string[]): Promise<PrivateMessage[]> {
@@ -154,12 +165,11 @@ export class PrismaPrivateMessageRepository implements IPrivateMessageRepository
   }
 
   public async findExpiredForCleanup(): Promise<Array<{ id: string; receiverId: string; deletedBy: string[] }>> {
-    const raws = await prisma.privateMessage.findMany({
-      where: {
-        expiresAt: { not: null, lt: new Date() },
-      },
-      select: { id: true, receiverId: true, deletedBy: true },
-    });
+    const raws = await prisma.$queryRaw<Array<{ id: string; receiverId: string; deletedBy: string[] }>>`
+      SELECT "id", "receiverId", "deletedBy" FROM "PrivateMessage"
+      WHERE "expiresAt" < NOW() AND NOT ("receiverId"::text = ANY("deletedBy"))
+      ORDER BY "expiresAt", "id" LIMIT 200
+    `;
     return raws.map(r => ({
       id: r.id,
       receiverId: r.receiverId,

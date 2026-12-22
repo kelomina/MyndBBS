@@ -45,7 +45,7 @@ if ($args.Count -ne 1) {
 $BackupFile = $args[0]
 
 # 验证备份文件
-if (-not (Test-Path $BackupFile)) {
+if (-not (Test-Path -LiteralPath $BackupFile -PathType Leaf) -or (Get-Item -LiteralPath $BackupFile).Length -eq 0) {
     Write-ColorOutput Red "[!] 备份文件不存在: $BackupFile"
     exit 1
 }
@@ -54,7 +54,7 @@ Write-ColorOutput Green "[✓] 使用备份文件: $BackupFile"
 Write-Output ""
 
 # 警告
-Write-ColorOutput Red "警告: 此操作将覆盖现有数据库!"
+Write-ColorOutput Red "警告: 请将 DB_NAME 指向空数据库，恢复不会覆盖已有数据。"
 Write-ColorOutput Yellow "确定要继续吗? (Y/N)"
 $Confirm = Read-Host
 if (-not ($Confirm -eq "Y" -or $Confirm -eq "y")) {
@@ -89,11 +89,18 @@ if (-not $IsHealthy) {
 
 Write-ColorOutput Green "[✓] 数据库容器正常"
 
+$ObjectCount = docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U $DbUser -d $DbName -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','p','S','v','m','f');"
+if ($LASTEXITCODE -ne 0 -or $ObjectCount -ne '0') {
+    Write-ColorOutput Red "[!] 无法确认目标数据库为空，请使用隔离的空数据库恢复"
+    exit 1
+}
+
 # 恢复数据库
 Write-Output ""
 Write-ColorOutput Yellow "[2/2] 从备份恢复数据库..."
 try {
-    Get-Content $BackupFile | docker exec -i $PostgresContainer psql -U $DbUser $DbName
+    $process = Start-Process -FilePath docker -ArgumentList @('exec', '-i', $PostgresContainer, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-U', $DbUser, $DbName) -RedirectStandardInput (Resolve-Path -LiteralPath $BackupFile).Path -NoNewWindow -Wait -PassThru
+    if ($process.ExitCode -ne 0) { throw "psql exited with code $($process.ExitCode)" }
     Write-ColorOutput Green "[✓] 数据库恢复成功!"
 } catch {
     Write-ColorOutput Red "[!] 恢复失败: $_"

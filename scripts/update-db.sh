@@ -106,14 +106,7 @@ if docker ps --format "{{.Names}}" | grep -q "^${BACKEND_CONTAINER}$"; then
         echo -e "${GREEN}[✓]${NC} 数据库迁移完成"
     else
         echo -e "${RED}[!]${NC} 迁移失败"
-        echo ""
-        read -p "是否要从备份恢复? (y/N) " -n 1 -r
-        echo ""
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-            echo -e "${YELLOW}    正在从备份恢复...${NC}"
-            docker exec -i "$POSTGRES_CONTAINER" psql -U "$DB_USER" "$DB_NAME" < "$BACKUP_FILE"
-            echo -e "${GREEN}[✓]${NC} 已从备份恢复数据库"
-        fi
+        echo -e "${YELLOW}    备份保留在 $BACKUP_FILE，请先恢复到隔离的空数据库并验证。${NC}"
         exit 1
     fi
 else
@@ -131,5 +124,5 @@ echo ""
 echo -e "${YELLOW}备份文件保留在: $BACKUP_FILE${NC}"
 echo ""
 echo -e "${YELLOW}如需从备份恢复，请使用:${NC}"
-echo -e "${GREEN}  docker exec -i $POSTGRES_CONTAINER psql -U $DB_USER $DB_NAME < $BACKUP_FILE${NC}"
+echo -e "${GREEN}  DB_NAME=<空数据库名> ./scripts/restore-db.sh $BACKUP_FILE${NC}"
 echo ""

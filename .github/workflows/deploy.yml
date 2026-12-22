@@ -56,20 +56,29 @@ jobs:
           envs: BACKEND_IMAGE,FRONTEND_IMAGE,DEPLOY_DIR
           script_stop: true
           script: |
+            set -e
             cd "$DEPLOY_DIR"
 
             # ── 备份：DB dump + 当前镜像 ID（回滚锚点）──
             # 注：/opt/myndbbs 与 docker.sock 均为 root 拥有，myndops 需 sudo -n
             BK="$DEPLOY_DIR/backup/$(date +%Y%m%d-%H%M%S)-auto"
-            sudo -n mkdir -p "$BK"
-            sudo -n docker compose exec -T postgres pg_dump -U myndbbs myndbbs | gzip > /tmp/db_dump.sql.gz
-            sudo -n install -m 600 -o root -g root /tmp/db_dump.sql.gz "$BK/db_dump.sql.gz"
-            rm -f /tmp/db_dump.sql.gz
-            sudo -n docker images --format '{{.ID}}' $BACKEND_IMAGE:latest  | head -1 > /tmp/backend_image_id
-            sudo -n docker images --format '{{.ID}}' $FRONTEND_IMAGE:latest | head -1 > /tmp/frontend_image_id
-            sudo -n install -m 644 -o root -g root /tmp/backend_image_id "$BK/backend_image_id"
-            sudo -n install -m 644 -o root -g root /tmp/frontend_image_id "$BK/frontend_image_id"
-            rm -f /tmp/backend_image_id /tmp/frontend_image_id
+            sudo -n mkdir -p "$DEPLOY_DIR/backup"
+            sudo -n mkdir "$BK"
+            sudo -n sh -c 'umask 077; docker compose exec -T postgres pg_dump -U myndbbs myndbbs > "$1/db_dump.sql"' sh "$BK"
+            sudo -n test -s "$BK/db_dump.sql"
+            sudo -n gzip "$BK/db_dump.sql"
+            sudo -n gzip -t "$BK/db_dump.sql.gz"
+            BACKEND_CONTAINER=$(sudo -n docker compose ps -q backend)
+            FRONTEND_CONTAINER=$(sudo -n docker compose ps -q frontend)
+            test -n "$BACKEND_CONTAINER"
+            test -n "$FRONTEND_CONTAINER"
+            BACKEND_ID=$(sudo -n docker inspect --format '{{.Image}}' "$BACKEND_CONTAINER")
+            FRONTEND_ID=$(sudo -n docker inspect --format '{{.Image}}' "$FRONTEND_CONTAINER")
+            test -n "$BACKEND_ID"
+            test -n "$FRONTEND_ID"
+            printf '%s\n' "$BACKEND_ID" | sudo -n tee "$BK/backend_image_id" >/dev/null
+            printf '%s\n' "$FRONTEND_ID" | sudo -n tee "$BK/frontend_image_id" >/dev/null
+            sudo -n chmod 644 "$BK/backend_image_id" "$BK/frontend_image_id"
             sudo -n cp docker-compose.yml "$BK/"
             echo "[backup] -> $BK ($(cat "$BK/backend_image_id") / $(cat "$BK/frontend_image_id"))"
 
@@ -82,7 +91,13 @@ jobs:
               sleep 15
             done
             if [ "$PULLED" != "true" ]; then echo "[pull] failed after 3 attempts"; exit 1; fi
-            sudo -n docker compose up -d backend frontend
+            if ! sudo -n docker compose up -d backend frontend; then
+              echo '[rollout] failed, restoring the recorded images'
+              sudo -n docker tag "$BACKEND_ID" "$BACKEND_IMAGE:latest"
+              sudo -n docker tag "$FRONTEND_ID" "$FRONTEND_IMAGE:latest"
+              sudo -n docker compose up -d backend frontend
+              exit 1
+            fi
 
       - name: Health check (server loopback)
         id: health
@@ -121,7 +136,7 @@ jobs:
           exit 1
 
       - name: Rollback on failed health check
-        if: ${{ github.event.inputs.rollback == 'true' || steps.health.outcome == 'failure' || steps.site.outcome == 'failure' }}
+        if: ${{ (success() && github.event.inputs.rollback == 'true') || (failure() && (steps.health.outcome == 'failure' || steps.site.outcome == 'failure')) }}
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ env.SSH_HOST }}
@@ -132,8 +147,11 @@ jobs:
           script_stop: true
           script: |
             cd "$DEPLOY_DIR"
-            BK=$(ls -td "$DEPLOY_DIR"/backup/*-auto 2>/dev/null | head -1)
-            if [ -z "$BK" ]; then echo "ERROR: no auto backup found"; exit 1; fi
+            BK=''
+            for candidate in $(ls -td "$DEPLOY_DIR"/backup/*-auto 2>/dev/null); do
+              if [ -s "$candidate/backend_image_id" ] && [ -s "$candidate/frontend_image_id" ] && [ -f "$candidate/docker-compose.yml" ] && sudo -n gzip -t "$candidate/db_dump.sql.gz" 2>/dev/null; then BK="$candidate"; break; fi
+            done
+            if [ -z "$BK" ]; then echo "ERROR: no complete auto backup found"; exit 1; fi
             echo "[rollback] restoring image ids from $BK"
             sudo -n docker tag "$(cat "$BK/backend_image_id")"  $BACKEND_IMAGE:latest
             sudo -n docker tag "$(cat "$BK/frontend_image_id")" $FRONTEND_IMAGE:latest

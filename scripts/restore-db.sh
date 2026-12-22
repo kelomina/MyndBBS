@@ -54,7 +54,7 @@ echo -e "${GREEN}[✓]${NC} 使用备份文件: $BACKUP_FILE"
 echo ""
 
 # 警告
-echo -e "${RED}警告: 此操作将覆盖现有数据库!${NC}"
+echo -e "${RED}警告: 请将 DB_NAME 指向空数据库，恢复不会覆盖已有数据。${NC}"
 read -p "确定要继续吗? (y/N) " -n 1 -r
 echo ""
 if [[ ! $REPLY =~ ^[Yy]$ ]]; then
@@ -92,11 +92,17 @@ fi
 
 echo -e "${GREEN}[✓]${NC} 数据库容器正常"
 
+OBJECT_COUNT=$(docker exec "$POSTGRES_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','p','S','v','m','f');")
+if [ "$OBJECT_COUNT" != "0" ]; then
+    echo -e "${RED}[!]${NC} 目标数据库不是空库，请使用隔离的空数据库恢复"
+    exit 1
+fi
+
 # 恢复数据库
 echo ""
 echo -e "${YELLOW}[2/2]${NC} 从备份恢复数据库..."
 
-if docker exec -i "$POSTGRES_CONTAINER" psql -U "$DB_USER" "$DB_NAME" < "$BACKUP_FILE"; then
+if docker exec -i "$POSTGRES_CONTAINER" psql -X -v ON_ERROR_STOP=1 --single-transaction -U "$DB_USER" "$DB_NAME" < "$BACKUP_FILE"; then
     echo -e "${GREEN}[✓]${NC} 数据库恢复成功!"
 else
     echo -e "${RED}[!]${NC} 恢复失败"

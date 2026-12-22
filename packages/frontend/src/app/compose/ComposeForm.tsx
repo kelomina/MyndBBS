@@ -9,6 +9,7 @@ import { HumanVerificationDialog } from '../../components/human-verification/Hum
 import { useToast } from '../../components/ui/Toast';
 import { useHumanVerificationRequirement } from '../../lib/human-verification/requirements';
 import type { Dictionary } from '../../types';
+import { createDraftQueue } from './draftQueue';
 
 interface DraftData {
   title: string;
@@ -35,6 +36,7 @@ export function ComposeForm({ dict }: { dict: Dictionary }) {
   const [draftBanner, setDraftBanner] = useState<DraftData | null>(null);
   const lastSavedRef = useRef<{ title: string; content: string; categoryId: string }>({ title: '', content: '', categoryId: '' });
   const draftDirtyRef = useRef(false);
+  const draftQueue = useRef(createDraftQueue()).current;
 
   const currentSnapshot = useCallback(
     () => ({ title, content, categoryId }),
@@ -43,7 +45,8 @@ export function ComposeForm({ dict }: { dict: Dictionary }) {
 
   const saveDraft = useCallback(
     async (snapshot: { title: string; content: string; categoryId: string }) => {
-      try {
+      await draftQueue.save(async () => {
+       try {
         await fetcher('/api/v1/drafts/post', {
           method: 'PUT',
           body: JSON.stringify(snapshot),
@@ -52,11 +55,13 @@ export function ComposeForm({ dict }: { dict: Dictionary }) {
       } catch {
         // 草稿保存失败静默（不打断编辑）
       }
+      });
     },
-    []
+    [draftQueue]
   );
 
-  const clearDraft = useCallback(async () => {
+  const clearDraft = useCallback(async (stop = false) => {
+    await draftQueue.clear(async () => {
     try {
       await fetcher('/api/v1/drafts/post', { method: 'DELETE' });
     } catch {
@@ -64,7 +69,8 @@ export function ComposeForm({ dict }: { dict: Dictionary }) {
     }
     lastSavedRef.current = { title: '', content: '', categoryId: '' };
     draftDirtyRef.current = false;
-  }, []);
+    }, stop);
+  }, [draftQueue]);
 
   // 挂载时拉取草稿：有内容则展示恢复横幅，否则清空旧草稿槽位
   useEffect(() => {
@@ -154,7 +160,7 @@ export function ComposeForm({ dict }: { dict: Dictionary }) {
         })
       });
 
-      void clearDraft();
+      void clearDraft(true);
 
       if (data.message === 'ERR_PENDING_MODERATION') {
         toast(dict.apiErrors?.ERR_PENDING_MODERATION || "Your content contains moderated words and has been submitted for manual review.", 'info');

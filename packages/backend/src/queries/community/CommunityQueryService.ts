@@ -284,13 +284,14 @@ export class CommunityQueryService {
       ...(c.hasBookmarked !== undefined ? { hasBookmarked: c.hasBookmarked } : {}),
     });
 
-    if (!currentUserId) {
+    if (!currentUserId || comments.length === 0) {
       return { data: comments.map(mapComment), total };
     }
 
+    const commentIds = comments.map((comment) => comment.id);
     const [userUpvotes, userBookmarks] = await Promise.all([
-      prisma.commentUpvote.findMany({ where: { userId: currentUserId, comment: { postId } }, select: { commentId: true } }),
-      prisma.commentBookmark.findMany({ where: { userId: currentUserId, comment: { postId } }, select: { commentId: true } }),
+      prisma.commentUpvote.findMany({ where: { userId: currentUserId, commentId: { in: commentIds } }, select: { commentId: true } }),
+      prisma.commentBookmark.findMany({ where: { userId: currentUserId, commentId: { in: commentIds } }, select: { commentId: true } }),
     ]);
 
     const upvotedSet = new Set(userUpvotes.map((u) => u.commentId));

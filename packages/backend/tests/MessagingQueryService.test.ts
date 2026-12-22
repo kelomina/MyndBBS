@@ -8,6 +8,7 @@ jest.mock('../src/db', () => ({
     },
     privateMessage: {
       count: jest.fn(),
+      findMany: jest.fn(),
     },
   },
 }));
@@ -73,6 +74,43 @@ describe('MessagingQueryService', () => {
           ],
         },
       });
+    });
+  });
+
+  describe('getMessages', () => {
+    it('uses the last returned message as the next cursor and filters expiry in the query', async () => {
+      const message = (id: string) => ({
+        id,
+        sender: { username: 'sender', avatarUrl: null },
+        receiver: { username: 'receiver', avatarUrl: null },
+      });
+      (prisma.privateMessage.findMany as jest.Mock)
+        .mockResolvedValueOnce([message('3'), message('2'), message('1')])
+        .mockResolvedValueOnce([message('1')]);
+
+      const first = await messagingQueryService.getMessages('user-1', 2);
+      expect(first.messages.map(item => item.id)).toEqual(['2', '3']);
+      expect(first.nextCursor).toBe('2');
+      expect(first.hasMore).toBe(true);
+      expect(prisma.privateMessage.findMany).toHaveBeenNthCalledWith(1, expect.objectContaining({
+        where: expect.objectContaining({
+          AND: expect.arrayContaining([expect.objectContaining({
+            OR: [
+              { receiverId: { not: 'user-1' } },
+              { expiresAt: null },
+              { expiresAt: { gt: expect.any(Date) } },
+            ],
+          })]),
+        }),
+      }));
+
+      const second = await messagingQueryService.getMessages('user-1', 2, first.nextCursor);
+      expect(second.messages.map(item => item.id)).toEqual(['1']);
+      expect(second.hasMore).toBe(false);
+      expect(prisma.privateMessage.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        cursor: { id: '2' },
+        skip: 1,
+      }));
     });
   });
 });

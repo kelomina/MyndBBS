@@ -288,17 +288,14 @@ export class MessagingApplicationService {
    * Keywords: delete, message, private, messaging, conversation
    */
   public async deleteMessage(messageId: string, userId: string): Promise<void> {
-    const message = await this.opts.privateMessageRepository.findById(messageId);
-    if (!message) throw new Error('ERR_NOT_FOUND');
-
-    let canHardDelete = false;
-    if (message.senderId === userId) {
-      const partnerId = message.senderId === userId ? message.receiverId : message.senderId;
-      const partnerSetting = await this.opts.conversationSettingRepository.findByUsers(partnerId, userId);
-      canHardDelete = partnerSetting?.allowTwoSidedDelete || false;
-    }
-
     await this.opts.unitOfWork.execute(async () => {
+      const message = await this.opts.privateMessageRepository.findByIdForUpdate(messageId);
+      if (!message) throw new Error('ERR_NOT_FOUND');
+      let canHardDelete = false;
+      if (message.senderId === userId) {
+        const partnerSetting = await this.opts.conversationSettingRepository.findByUsers(message.receiverId, userId);
+        canHardDelete = partnerSetting?.allowTwoSidedDelete || false;
+      }
       const shouldHardDelete = message.deleteForUser(userId, canHardDelete);
       
       if (shouldHardDelete) {
@@ -322,7 +319,9 @@ export class MessagingApplicationService {
     const messages = await this.opts.privateMessageRepository.findConversation(userId, partnerId);
 
     await this.opts.unitOfWork.execute(async () => {
-      for (const msg of messages) {
+      for (const candidate of messages.sort((a, b) => a.id.localeCompare(b.id))) {
+        const msg = await this.opts.privateMessageRepository.findByIdForUpdate(candidate.id);
+        if (!msg) continue;
         if (!msg.deletedBy.includes(userId)) {
           const shouldHardDelete = msg.deleteForUser(userId, canHardDelete);
           if (shouldHardDelete) {
@@ -346,7 +345,9 @@ export class MessagingApplicationService {
     const eventsToPublish: Array<MessageExpiredEvent | MessageRemovedEvent> = [];
     
     await this.opts.unitOfWork.execute(async () => {
-      for (const msg of messages) {
+      for (const candidate of messages.sort((a, b) => a.id.localeCompare(b.id))) {
+        const msg = await this.opts.privateMessageRepository.findByIdForUpdate(candidate.id);
+        if (!msg) continue;
         if (msg.receiverId === receiverId && !msg.isRead) {
           msg.markAsRead(receiverId);
           msg.startReceiverExpirationOnRead();

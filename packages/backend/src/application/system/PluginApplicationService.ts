@@ -274,19 +274,38 @@ export class PluginApplicationService {
 
   /** Physical removal is allowed only after a successful explicit deactivation. */
   public async remove(pluginId: string): Promise<{ pluginId: string; deleted: true }> {
-    if (!this.inTransaction) return this.operation(pluginId, (service) => service.remove(pluginId))
+    if (!this.inTransaction) {
+      await this.operation('__stage__', async (service) => {
+        await service.lockPluginForRemoval(pluginId)
+        await service.remove(pluginId)
+      })
+      try {
+        await this.operation('__stage__', async (service) => {
+          await service.lockPluginForRemoval(pluginId)
+          // A new installation may have appeared between the two transactions.
+          if (await service.db.plugin.findUnique({ where: { pluginId } })) {
+            console.warn('Plugin file cleanup skipped because the plugin was reinstalled', pluginId)
+            return
+          }
+          const snapshot = await service.control.remove(pluginId)
+          if (snapshot.pluginId !== pluginId || snapshot.state !== 'DELETED' || snapshot.healthy !== false)
+            throw new Error('ERR_PLUGIN_CONTROL_FAILED')
+        })
+      } catch (error) {
+        console.error('Plugin file cleanup failed after database removal', pluginId, error)
+      }
+      return { pluginId, deleted: true }
+    }
     const plugin = await this.requirePlugin(pluginId)
     if (plugin.desiredState !== 'DISABLED') throw new Error('ERR_PLUGIN_MUST_BE_DISABLED')
-    const snapshot = await this.control.remove(pluginId)
-    if (
-      snapshot.pluginId !== pluginId ||
-      snapshot.state !== 'DELETED' ||
-      snapshot.healthy !== false
-    )
-      throw new Error('ERR_PLUGIN_CONTROL_FAILED')
     // FK cascades remove plugin metadata; the independent audit log is deliberately untouched.
     await this.db.plugin.delete({ where: { id: plugin.id } })
     return { pluginId, deleted: true }
+  }
+
+  private async lockPluginForRemoval(pluginId: string): Promise<void> {
+    const locks = await this.db.$queryRaw<Array<{ locked: boolean }>>`SELECT pg_try_advisory_xact_lock(hashtext('myndbbs.plugin'), hashtext(${pluginId})) AS locked`
+    if (!locks[0]?.locked) throw new Error('ERR_PLUGIN_OPERATION_IN_PROGRESS')
   }
 
   private async stop(pluginId: string): Promise<PluginAdminDto> {

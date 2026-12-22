@@ -363,6 +363,41 @@ describe('UserApplicationService', () => {
     });
   });
 
+  describe('avatar failures', () => {
+    const old = '/uploads/avatars/old.png'
+    beforeEach(() => {
+      userRepository.findById.mockImplementation(async () => ({ avatarUrl: old, updateAvatar: jest.fn() }))
+    })
+
+    it('keeps the previous file on upload failure', async () => {
+      storagePort.saveAvatar.mockRejectedValueOnce(new Error('upload'))
+      await expect(service.updateAvatar('user-1', Buffer.alloc(1), 'png')).rejects.toThrow('upload')
+      expect(storagePort.deleteAvatar).not.toHaveBeenCalled()
+    })
+
+    it('only removes the new file on failed commit', async () => {
+      unitOfWork.execute.mockImplementationOnce(async task => {
+        await task()
+        expect(storagePort.deleteAvatar).not.toHaveBeenCalled()
+        throw new Error('commit')
+      })
+      await expect(service.updateAvatar('user-1', Buffer.alloc(1), 'png')).rejects.toThrow('commit')
+      expect(storagePort.deleteAvatar).toHaveBeenCalledTimes(1)
+      expect(storagePort.deleteAvatar).not.toHaveBeenCalledWith(old)
+    })
+
+    it('does not remove the previous file on failed removal', async () => {
+      userRepository.save.mockRejectedValueOnce(new Error('save'))
+      await expect(service.removeAvatar('user-1')).rejects.toThrow('save')
+      expect(storagePort.deleteAvatar).not.toHaveBeenCalled()
+    })
+
+    it('does not undo a committed update on cleanup failure', async () => {
+      storagePort.deleteAvatar.mockRejectedValueOnce(new Error('cleanup'))
+      await expect(service.updateAvatar('user-1', Buffer.alloc(1), 'png')).resolves.toContain('/uploads/')
+    })
+  })
+
   describe('removeAvatar', () => {
     it('should remove user avatar', async () => {
       const user = User.create({

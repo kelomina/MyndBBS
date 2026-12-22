@@ -22,6 +22,9 @@ export interface IPrivateMessageRepository {
    */
   findById(id: string): Promise<PrivateMessage | null>;
 
+  /** Must be called inside a unit of work. */
+  findByIdForUpdate(id: string): Promise<PrivateMessage | null>;
+
   /**
    * Callers: [MessagingApplicationService]
    * Callees: []

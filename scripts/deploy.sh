@@ -47,11 +47,12 @@ backup() {
   require_remote_config
   info "Creating backup on server..."
   BACKUP_DIR="${DEPLOY_DIR}/backup/$(date +%Y%m%d_%H%M%S)"
-  ssh_cmd "mkdir -p '${BACKUP_DIR}' && \
-    docker save '${BACKEND_IMAGE}:${DEPLOY_TAG}' -o '${BACKUP_DIR}/backend.tar' 2>/dev/null || echo 'No backend image to backup' && \
-    docker save '${FRONTEND_IMAGE}:${DEPLOY_TAG}' -o '${BACKUP_DIR}/frontend.tar' 2>/dev/null || echo 'No frontend image to backup' && \
-    cp '${DEPLOY_DIR}/docker-compose.yml' '${BACKUP_DIR}/docker-compose.yml' 2>/dev/null || true && \
-    docker exec '${POSTGRES_CONTAINER}' pg_dump -U '${DB_USER}' '${DB_NAME}' > '${BACKUP_DIR}/db_dump.sql' 2>/dev/null || echo 'DB dump skipped'"
+  ssh_cmd "umask 077 && mkdir -p '${DEPLOY_DIR}/backup' && mkdir '${BACKUP_DIR}' && \
+    docker save '${BACKEND_IMAGE}:${DEPLOY_TAG}' -o '${BACKUP_DIR}/backend.tar' && \
+    docker save '${FRONTEND_IMAGE}:${DEPLOY_TAG}' -o '${BACKUP_DIR}/frontend.tar' && \
+    cp '${DEPLOY_DIR}/docker-compose.yml' '${BACKUP_DIR}/docker-compose.yml' && \
+    docker exec '${POSTGRES_CONTAINER}' pg_dump -U '${DB_USER}' '${DB_NAME}' > '${BACKUP_DIR}/db_dump.sql' && \
+    test -s '${BACKUP_DIR}/db_dump.sql'"
   ok "Backup created at ${BACKUP_DIR}"
 }
 

@@ -145,7 +145,12 @@ export class MessagingQueryService {
    */
   public async getMessages(userId: string, limit: number, cursor?: string, withUserId?: string): Promise<MessageListDTO> {
     const baseFilter = {
-      NOT: { deletedBy: { has: userId } }
+      NOT: { deletedBy: { has: userId } },
+      OR: [
+        { receiverId: { not: userId } },
+        { expiresAt: null },
+        { expiresAt: { gt: new Date() } },
+      ],
     };
 
     let whereClause: NonNullable<Parameters<typeof prisma.privateMessage.findMany>[0]>['where'] = {
@@ -185,17 +190,12 @@ export class MessagingQueryService {
 
     let nextCursor: string | undefined = undefined;
     if (messages.length > limit) {
-      const nextItem = messages.pop();
-      nextCursor = nextItem?.id;
+      messages.pop();
+      nextCursor = messages[messages.length - 1]?.id;
     }
 
     return {
-      messages: messages.reverse().filter((m: any) => {
-        if (m.expiresAt && new Date(m.expiresAt) <= new Date()) {
-          if (m.receiverId === userId) return false;
-        }
-        return true;
-      }).map((m: any) => ({
+      messages: messages.reverse().map((m: any) => ({
         id: m.id,
         senderId: m.senderId,
         receiverId: m.receiverId,

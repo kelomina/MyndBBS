@@ -155,4 +155,46 @@ describe('CommunityQueryService security filters', () => {
     expect(result?.data[0]?.author).toEqual({ username: 'saika', avatarUrl: null, badges: [] });
     expect(result?.data[0]?.author).not.toHaveProperty('id');
   });
+
+  it('loads interaction flags only for comments on the current page', async () => {
+    const comment = (id: string) => ({
+      id, content: id, createdAt: new Date(), updatedAt: null, deletedAt: null,
+      isPending: false, parentId: null, postId: 'post-1',
+      author: { username: 'author', avatarUrl: null },
+      _count: { upvotes: 0, bookmarks: 0, replies: 0 },
+    });
+    (prisma.post.findFirst as jest.Mock).mockResolvedValue({ id: 'post-1' });
+    (prisma.comment.findMany as jest.Mock).mockResolvedValue([comment('c-2'), comment('c-3')]);
+    (prisma.comment.count as jest.Mock).mockResolvedValue(4);
+    (prisma.commentUpvote.findMany as jest.Mock).mockResolvedValue([{ commentId: 'c-2' }]);
+    (prisma.commentBookmark.findMany as jest.Mock).mockResolvedValue([{ commentId: 'c-3' }]);
+
+    const result = await service.listPostComments({
+      ability, postId: 'post-1', currentUserId: 'viewer-1', skip: 1, take: 2,
+    });
+
+    const query = {
+      where: { userId: 'viewer-1', commentId: { in: ['c-2', 'c-3'] } },
+      select: { commentId: true },
+    };
+    expect(prisma.commentUpvote.findMany).toHaveBeenCalledWith(query);
+    expect(prisma.commentBookmark.findMany).toHaveBeenCalledWith(query);
+    expect(result?.total).toBe(4);
+    expect(result?.data.map(({ id, hasUpvoted, hasBookmarked }) => ({ id, hasUpvoted, hasBookmarked }))).toEqual([
+      { id: 'c-2', hasUpvoted: true, hasBookmarked: false },
+      { id: 'c-3', hasUpvoted: false, hasBookmarked: true },
+    ]);
+  });
+
+  it('skips interaction queries for an empty comment page', async () => {
+    (prisma.post.findFirst as jest.Mock).mockResolvedValue({ id: 'post-1' });
+    (prisma.comment.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.comment.count as jest.Mock).mockResolvedValue(4);
+
+    const result = await service.listPostComments({ ability, postId: 'post-1', currentUserId: 'viewer-1', skip: 10 });
+
+    expect(result).toEqual({ data: [], total: 4 });
+    expect(prisma.commentUpvote.findMany).not.toHaveBeenCalled();
+    expect(prisma.commentBookmark.findMany).not.toHaveBeenCalled();
+  });
 });

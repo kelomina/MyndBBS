@@ -77,7 +77,8 @@ Write-ColorOutput Yellow "[2/4] 备份数据库..."
 $BackupFile = Join-Path $BackupDir "${DbName}_backup_$Timestamp.sql"
 
 try {
-    docker exec -i $PostgresContainer pg_dump -U $DbUser $DbName > $BackupFile
+    $process = Start-Process -FilePath docker -ArgumentList @('exec', '-i', $PostgresContainer, 'pg_dump', '-U', $DbUser, $DbName) -RedirectStandardOutput $BackupFile -NoNewWindow -Wait -PassThru
+    if ($process.ExitCode -ne 0) { throw "pg_dump exited with code $($process.ExitCode)" }
     Write-ColorOutput Green "[✓] 数据库已备份到: $BackupFile"
 } catch {
     Write-ColorOutput Red "[!] 备份失败: $_"
@@ -108,16 +109,11 @@ Push-Location $BackendDir
 
 try {
     pnpm migrate:deploy
+    if ($LASTEXITCODE -ne 0) { throw "migration exited with code $LASTEXITCODE" }
     Write-ColorOutput Green "[✓] 数据库迁移完成"
 } catch {
     Write-ColorOutput Red "[!] 迁移失败"
-    Write-ColorOutput Yellow "    是否要从备份恢复? (Y/N)"
-    $Choice = Read-Host
-    if ($Choice -eq "Y" -or $Choice -eq "y") {
-        Write-ColorOutput Yellow "    正在从备份恢复..."
-        Get-Content $BackupFile | docker exec -i $PostgresContainer psql -U $DbUser $DbName
-        Write-ColorOutput Green "[✓] 已从备份恢复数据库"
-    }
+    Write-ColorOutput Yellow "    备份保留在 $BackupFile，请先恢复到隔离的空数据库并验证。"
     Pop-Location
     exit 1
 }
@@ -133,5 +129,5 @@ Write-Output ""
 Write-ColorOutput Yellow "备份文件保留在: $BackupFile"
 Write-Output ""
 Write-ColorOutput Yellow "如需从备份恢复，请使用:"
-Write-ColorOutput White "  Get-Content $BackupFile | docker exec -i $PostgresContainer psql -U $DbUser $DbName"
+Write-ColorOutput White '  设置 DB_NAME 为空数据库名后，运行 .\scripts\restore-db.ps1 <备份文件>'
 Write-Output ""

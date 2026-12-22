@@ -42,6 +42,12 @@ describe('MessagingApplicationService', () => {
     };
     privateMessageRepository = {
       findById: jest.fn(),
+      findByIdForUpdate: jest.fn(async (id: string) => {
+        const single = await privateMessageRepository.findById(id);
+        if (single) return single;
+        const conversation = await privateMessageRepository.findConversation();
+        return conversation?.find((message: PrivateMessage) => message.id === id) ?? null;
+      }),
       save: jest.fn(),
       delete: jest.fn(),
       countMessagesBetween: jest.fn(),
@@ -247,6 +253,29 @@ describe('MessagingApplicationService', () => {
       await service.deleteMessage('msg-1', 'user-1');
 
       expect(privateMessageRepository.delete).toHaveBeenCalledWith('msg-1');
+    });
+
+    it('uses the locked message state when both users delete it', async () => {
+      const latest = PrivateMessage.load(messageProps({ deletedBy: ['user-2'] }));
+      privateMessageRepository.findByIdForUpdate.mockResolvedValue(latest);
+      conversationSettingRepository.findByUsers.mockResolvedValue({ allowTwoSidedDelete: false });
+
+      await service.deleteMessage('msg-1', 'user-1');
+
+      expect(privateMessageRepository.findByIdForUpdate).toHaveBeenCalledWith('msg-1');
+      expect(privateMessageRepository.delete).toHaveBeenCalledWith('msg-1');
+      expect(privateMessageRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('does not recreate a message removed after the conversation was listed', async () => {
+      const stale = PrivateMessage.load(messageProps());
+      privateMessageRepository.findConversation.mockResolvedValue([stale]);
+      privateMessageRepository.findByIdForUpdate.mockResolvedValue(null);
+
+      await service.markAsRead('user-2', 'user-1');
+
+      expect(privateMessageRepository.save).not.toHaveBeenCalled();
+      expect(privateMessageRepository.delete).not.toHaveBeenCalled();
     });
 
     it('should mark messages as read', async () => {

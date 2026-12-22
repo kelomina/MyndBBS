@@ -34,7 +34,7 @@ test('phase5: bio, drafts, hover card, PWA and API docs', async (t) => {
     assert.match(compose, /draftRestore/);
     assert.match(compose, /draftDiscardAction/);
     assert.match(compose, /AUTOSAVE_INTERVAL_MS = 8000/);
-    assert.match(compose, /void clearDraft\(\)/);
+    assert.match(compose, /void clearDraft\(true\)/);
   });
 
   await t.test('G16: hover card wraps comment author links with badge/bio preview', () => {

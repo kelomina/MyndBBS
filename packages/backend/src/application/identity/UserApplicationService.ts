@@ -290,33 +290,41 @@ export class UserApplicationService {
   }
 
   public async updateAvatar(userId: string, content: Buffer, ext: string): Promise<string> {
-    return this.opts.unitOfWork.execute(async () => {
+    const avatarUrl = await this.opts.storagePort.saveAvatar(userId, content, ext);
+    try {
+      await this.commitAvatar(userId, avatarUrl);
+    } catch (error) {
+      // A lost commit acknowledgement does not mean the write rolled back.
+      const current = await this.opts.userRepository.findById(userId).catch(() => undefined);
+      if (current !== undefined && current?.avatarUrl !== avatarUrl) {
+        await this.cleanupAvatar(avatarUrl);
+      }
+      throw error;
+    }
+    return avatarUrl;
+  }
+
+  private async cleanupAvatar(url: string): Promise<void> {
+    try {
+      await this.opts.storagePort.deleteAvatar(url);
+    } catch {
+      console.warn('Avatar cleanup failed');
+    }
+  }
+
+  private async commitAvatar(userId: string, avatarUrl: string | null): Promise<void> {
+    const old = await this.opts.unitOfWork.execute(async () => {
       const user = await this.opts.userRepository.findById(userId);
       if (!user) throw new Error('ERR_USER_NOT_FOUND');
-
-      if (user.avatarUrl) {
-        await this.opts.storagePort.deleteAvatar(user.avatarUrl);
-      }
-
-      const avatarUrl = await this.opts.storagePort.saveAvatar(userId, content, ext);
+      const previous = user.avatarUrl;
       user.updateAvatar(avatarUrl);
       await this.opts.userRepository.save(user);
-
-      return avatarUrl;
+      return previous;
     });
+    if (old && old !== avatarUrl) await this.cleanupAvatar(old);
   }
 
   public async removeAvatar(userId: string): Promise<void> {
-    return this.opts.unitOfWork.execute(async () => {
-      const user = await this.opts.userRepository.findById(userId);
-      if (!user) throw new Error('ERR_USER_NOT_FOUND');
-
-      if (user.avatarUrl) {
-        await this.opts.storagePort.deleteAvatar(user.avatarUrl);
-      }
-
-      user.updateAvatar(null);
-      await this.opts.userRepository.save(user);
-    });
+    await this.commitAvatar(userId, null);
   }
 }
